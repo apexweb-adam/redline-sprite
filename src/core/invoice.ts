@@ -44,7 +44,7 @@ const DATE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/;
 
 interface Columns { count: number; amounts: boolean; about: boolean; quantity: number; unit: number; adjusted: boolean }
 
-const AMOUNTS = /\b(?:amount|total|price|sum|cost|fee|charge|value|net|gross|usd|eur|gbp)s?\b|[$\u20ac\u00a3]/i;
+const AMOUNTS = /\b(?:amount|(?:sub[\s-]?)?total|ext|extended|line|price|sum|cost|fee|charge|value|net|gross|usd|eur|gbp)s?\b|[$\u20ac\u00a3]/i;
 
 /** Reads a heading row. A row with numbers in it is not one, apart from a tax rate. */
 function readHeading(cells: string[]): Columns | null {
@@ -130,7 +130,7 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     if (heading && (!columns || heading.amounts)) { columns = heading; return; }
     const amount = cells.at(-1)!;
     const last = cents(amount);
-    if (columns && !columns.amounts && !(last !== null && currencyOf(amount) && !columns.about)) return;
+    if (columns?.about) return;
     if (last === null) {
       // An amount in a form we cannot read must not be ignored. A fact or a date is not an amount.
       const fact = !columns?.amounts && !/[$\u20ac\u00a3]/.test(amount) && (FACT.test(labelOf(cells)) || DATE.test(amount) || /^(?!(?:usd|eur|gbp)\b)[a-z]/i.test(amount));
@@ -139,6 +139,7 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     }
     const bare = /^\d+$/.test(amount);
     if (!columns?.amounts && bare && FACT.test(labelOf(cells))) return;
+    if (columns && !columns.amounts && !currencyOf(amount)) { unclear = true; return; }
     currency = currencyOf(amount) ?? currency;
     const show = (value: number) => money(value, currency);
 

@@ -1,6 +1,7 @@
 import { diffWords } from './diff.ts';
 import { blank, findInjection } from './injection.ts';
 import { auditInvoice, splitRow } from './invoice.ts';
+import { cents } from './money.ts';
 import { plainWords, RULES } from './playbook.ts';
 import { MAX_TEXT, parseBlocks, sentences } from './text.ts';
 import type { Block, DocKind, Finding, Review, Severity, Vendor } from './types.ts';
@@ -11,7 +12,11 @@ const WEIGHT: Record<Severity, number> = { critical: 0.55, high: 0.25, medium: 0
 export function classify(blocks: Block[]): DocKind {
   const title = blocks[0]?.text ?? '';
   const body = blocks.map((b) => b.text).join('\n').slice(0, 20_000);
-  if (/\binvoice\b/i.test(title) || (blocks.some((b) => b.type === 'row') && /\b(?:amount due|bill to|invoice (?:no|number|date))\b/i.test(body))) return 'invoice';
+// Read as an invoice, a contract would lose its clause checks. So a document that calls itself an agreement is never one.
+  const contract = /\b(?:agreement|contract|addendum|amendment|lease|statement of work)\W*$/i.test(title);
+  const billed = () => /\b(?:amount due|bill to|invoice (?:no|number|date))\b/i.test(body) && !/\bthis (?:agreement|contract|lease|addendum)\b/i.test(body)
+    && blocks.some((b) => b.type === 'row' && cents(splitRow(b.text).at(-1)!) !== null);
+  if (!contract && (/\binvoice\b/i.test(title) || billed())) return 'invoice';
   if (/non-?disclosure|confidentiality agreement|\bNDA\b/i.test(title)) return 'nda';
   if (/subscription|master services|software as a service|\bSaaS\b|\bMSA\b/i.test(title)) return 'msa';
   return 'agreement';

@@ -122,6 +122,7 @@ describe('invoices', () => {
     ['"Gross total"', 'Item | Qty | Unit | Amount\nDesk | 2 | \u20ac500.00 | \u20ac1,000.00\nNet | | | \u20ac1,000.00\nVAT 20% | | | \u20ac200.00\nGross Total | | | \u20ac1,200.00'],
     ['a table about the invoice', 'Invoice # | Date | Terms\nINV-13 | 2027-01-08 | Net 30\n\nItem | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nTotal | | | $1,000.00'],
     ['an amount due box', 'Invoice # | Date | Amount due\nINV-13 | 2027-01-08 | $1,000.00\n\nThank you.\n\nItem | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nTotal | | | $1,000.00'],
+    ['a currency sign on the first and last amount only', 'Description | Hours | Rate | Subtotal\nDesign | 10 | $100.00 | $1,000.00\nDevelopment | 20 | 120.00 | 2,400.00\nTotal | | | $3,400.00'],
     ['units of measure', 'Item | Qty | Unit | Amount\nLogo | 1 | each | $500.00\nConsulting | 5 | hours | $750.00\nTotal | | | $1,250.00'],
     ['notes about VAT', 'Item | Notes | Amount\nLogo | VAT included | $500.00\nTotal | | $500.00'],
     ['facts in two columns', 'Invoice # | 2048\nPO Number: | 12345\nDate | 2027-01-08\nTerms | Net 30\nAccount | 4471 0092\n\nBill to\n\nItem | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nTotal | | | $1,000.00'],
@@ -151,6 +152,7 @@ describe('invoices', () => {
     ['no heading and an amount it cannot read', 'Desk | 2 | \u20ac550,00 | \u20ac1.100,00\nChair | 1 | \u20ac100 | \u20ac100\nTotal | | | \u20ac1200'],
     ['two columns and an amount it cannot read', 'Description | Amount\n\nLogo design | \u20ac700,00\n\nHosting | \u20ac50\n\nTotal | \u20ac750'],
     ['a service named like a total', 'Item | Qty | Unit | Amount\nTotal redesign of homepage | | | $2,000.00\nHosting | | | $100.00\nTotal | | | $2,100.00'],
+    ['an unknown heading over plain numbers', 'Work | Hours | Rate | Figure\nDesign | 10 | $100.00 | $1,000.00\nTesting | 5 | 80.00 | 400.00\nTotal | | | $1,400.00'],
     ['a second service named like a total', 'Item | Qty | Unit | Amount\nHosting | | | $100.00\nTotal cleanup | | | $100.00\nTotal | | | $200.00'],
     ['a service named like a subtotal', 'Description | Amount\nLogo design | $2,460.00\nSubtotal report tool | $636.00\nTotal | $3,096.00'],
     ['two different amounts due', 'Amount due | $1,500.00\n\nItem | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nTotal | | | $1,000.00'],
@@ -164,6 +166,31 @@ describe('invoices', () => {
     const r = reviewDocument(`Invoice 7\n\n${rows}`);
     expect(r.findings.map((f) => [f.rule, f.replace])).toEqual([['unread', null]]);
     expect(r.verdict).toBe('Query first');
+  });
+});
+
+describe('a contract is never read as an invoice', () => {
+  const clauses = "The Term will automatically renew each year.\n\nInterest of 1% per month accrues on any amount due.\n\nCustomer's total liability under this Agreement shall be unlimited.";
+  it.each([
+    ['a signature table', 'Consulting Agreement', 'Client: Acme Corp | Provider: Brightwell Studio\nName: | Name:'],
+    ['a party table under another title', 'Brightwell Studio', 'Bill to: Acme Corp | Attn: Finance'],
+    ['a fee table', 'Statement of Work', 'Service | Hours | Fee\nDesign | 10 | $1,000.00\nTotal | | $1,000.00'],
+    ['a fee table under another title', 'Brightwell Studio', 'Invoice date | 1st of the month\nMonthly fee | $1,000.00'],
+    ['invoicing as its subject', 'Invoice Processing Agreement', 'Fee | $100.00'],
+  ])('with %s', (_name, title, table) => {
+    const r = reviewDocument(`${title}\n\n${table}\n\n${clauses}\n\n${table}`);
+    expect(r.kind).not.toBe('invoice');
+    expect(rules(r)).toEqual(['auto-renewal', 'uncapped-liability']);
+  });
+  it('finds the same clauses with and without a signature table', () => {
+    for (const c of [...CLAUSES, ...FIRST_BLIND_SET]) {
+      const text = asDocument(c);
+      const signed = `${text}\n\nClient: Acme Corp | Provider: Brightwell Studio\nInvoice date | 1st of the month\nMonthly fee | $1,000.00`;
+      expect(rules(reviewDocument(signed)), c.text).toEqual(rules(reviewDocument(text)));
+    }
+  });
+  it('still knows an invoice by its table when the title is a company', () => {
+    expect(reviewDocument('Brightwell Print Co.\n\nBill to: Acme\n\nItem | Qty | Unit | Amount\nDesk | 2 | $5.00 | $10.00\nTotal | | | $10.00').kind).toBe('invoice');
   });
 });
 
