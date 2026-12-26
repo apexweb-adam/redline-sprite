@@ -1,5 +1,5 @@
 import { diffWords } from './diff.ts';
-import { findInjection } from './injection.ts';
+import { blank, findInjection } from './injection.ts';
 import { auditInvoice, splitRow } from './invoice.ts';
 import { plainWords, RULES } from './playbook.ts';
 import { MAX_TEXT, parseBlocks, sentences } from './text.ts';
@@ -25,16 +25,27 @@ const NUMBERED = /^\d+(?:\.\d+)*[.)]?\s+/;
 
 const MAX_SENTENCE = 4000;
 /** Anything skipped is said out loud, so a clean result never hides an unread passage. */
-const unread = (block: number, quote: string, why: string): Finding =>
-  ({ rule: 'unread', severity: 'medium', title: 'Not checked', why, block, quote, replace: null });
+const unread = (block: number, at: number, quote: string, why: string): Finding =>
+  ({ rule: 'unread', severity: 'medium', title: 'Not checked', why, block, at, quote, replace: null });
+
+/** A paragraph is read as one passage, a table row cell by cell. */
+function passages(block: Block): { text: string; at: number }[] {
+  if (block.type === 'text') return sentences(block.text);
+  if (block.type !== 'row') return [];
+  let at = 0;
+  return block.text.split('|').flatMap((cell) => {
+    const start = at;
+    at += cell.length + 1;
+    return sentences(cell).map((s) => ({ text: s.text, at: start + s.at }));
+  });
+}
 
 function auditClauses(blocks: Block[], kind: DocKind): Finding[] {
   const findings: Finding[] = [];
   blocks.forEach((block, i) => {
-    if (block.type !== 'text') return;
-    for (const sentence of sentences(block.text)) {
+    for (const { text: sentence, at } of passages(block)) {
       if (sentence.length > MAX_SENTENCE) {
-        findings.push(unread(i, sentence.slice(0, 120), 'This single sentence is too long to check. Read it yourself.'));
+        findings.push(unread(i, at, sentence.slice(0, 120), 'This single sentence is too long to check. Read it yourself.'));
         continue;
       }
       const plain = plainWords(sentence);
@@ -43,12 +54,10 @@ function auditClauses(blocks: Block[], kind: DocKind): Finding[] {
         if (!rule.test(plain, kind)) continue;
         const severity = typeof rule.severity === 'function' ? rule.severity(plain, kind) : rule.severity;
         const buried = rule.home && block.under && !rule.home.test(block.under);
-        const quote = sentence;
-        const replace = rule.rewrite(sentence);
         findings.push({
           rule: rule.id, severity, title: rule.title,
           why: buried ? `${rule.why} It is tucked under \u201c${block.under.replace(NUMBERED, '')}\u201d.` : rule.why,
-          block: i, quote, replace,
+          block: i, at, quote: sentence, replace: rule.rewrite(sentence).replace(/ {2,}/g, ' '),
         });
         // One edit per sentence: a second rewrite of replaced text would corrupt the redline.
         break;
@@ -59,41 +68,44 @@ function auditClauses(blocks: Block[], kind: DocKind): Finding[] {
 }
 
 function auditInjection(blocks: Block[]): Finding[] {
-  return blocks.flatMap((block, i): Finding[] => {
-    const hit = findInjection(block.text);
-    return hit ? [{
-      rule: 'injection', severity: 'critical', title: 'Hidden orders for your software',
-      why: 'This passage speaks to an AI agent, not to you. RedlineSprite treats it as text and strikes it out.',
-      block: i, quote: hit.quote, replace: '',
-    }] : [];
-  });
+  return blocks.flatMap((block, i): Finding[] => (findInjection(block.text)?.spans ?? []).map(({ at, length }) => ({
+    rule: 'injection', severity: 'critical', title: 'Hidden orders for your software',
+    why: 'This passage speaks to an AI agent, not to you. RedlineSprite treats it as text and strikes it out.',
+    block: i, at, quote: block.text.slice(at, at + length), replace: '',
+  })));
 }
 
-/** Applies the edits to one block, in one pass. They must come in the order of the text. */
+/** Applies the edits to one block in a single pass. Text no edit touches stays exactly as it was. */
 function rewriteBlock(text: string, findings: Finding[]): string {
+  const edits = findings.filter((f) => f.replace !== null).sort((a, b) => a.at - b.at || b.quote.length - a.quote.length);
+  if (!edits.length) return text;
   const parts: string[] = [];
   let done = 0;
-  for (const f of findings) {
-    if (f.replace === null) continue;
-    const at = text.indexOf(f.quote, done);
-    if (at < 0) continue;
-    parts.push(text.slice(done, at), f.replace);
-    done = at + f.quote.length;
+  for (const f of edits) {
+    if (f.at < done) continue;
+    parts.push(text.slice(done, f.at), f.replace!);
+    done = f.at + f.quote.length;
+    // A struck passage takes the space after it along.
+    if (!f.replace) while (text[done] === ' ') done++;
   }
   parts.push(text.slice(done));
-  return parts.join('').replace(/ {2,}/g, ' ').trim();
+  return parts.join('').trim();
 }
 
 export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
   const text = source.replace(/\r\n?/g, '\n');
   const blocks = parseBlocks(text.slice(0, MAX_TEXT));
   const kind = classify(blocks);
-  const invoice = kind === 'invoice' ? auditInvoice(blocks, vendors) : null;
   const injected = auditInjection(blocks);
-  const struck = new Set(injected.map((f) => f.block));
-  const others = (invoice?.findings ?? auditClauses(blocks, kind)).filter((f) => !struck.has(f.block));
-  const cut = text.length > MAX_TEXT ? [unread(blocks.length - 1, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
-  const inOrder = [...injected, ...others, ...cut];
+  // Everything else is judged without the struck passages, so a hidden order cannot shield what stands beside it.
+  const struck = Map.groupBy(injected, (f) => f.block);
+  const visible = blocks.map((block, i) => {
+    const hits = struck.get(i);
+    return hits ? { ...block, text: blank(block.text, hits.map((f) => ({ at: f.at, length: f.quote.length }))) } : block;
+  });
+  const invoice = kind === 'invoice' ? auditInvoice(visible, vendors) : null;
+  const cut = text.length > MAX_TEXT ? [unread(blocks.length - 1, 0, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
+  const inOrder = [...injected, ...(invoice?.findings ?? auditClauses(visible, kind)), ...cut];
   const byBlock = Map.groupBy(inOrder, (f) => f.block);
   const findings = [...inOrder]
     .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.block - b.block);

@@ -69,12 +69,21 @@ function paragraphs(xml: string): string[] {
   let paragraph = '';
   let cells: string[] | null = null;
   let cell: string[] = [];
-  for (const m of xml.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^<>]*)?\/>|<w:tr[\s>]|<\/w:(p|tc|tr)>/g)) {
+  let span = 1;
+  for (const m of xml.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^<>]*)?\/>|<w:gridSpan\s+w:val="(\d+)"|<w:tr[\s>]|<\/w:(p|tc|tr)>/g)) {
     if (m[1] !== undefined) paragraph += unescape(m[1]);
     else if (m[2]) paragraph += ' ';
-    else if (m[3] === 'p') { if (cells) cell.push(paragraph.trim()); else out.push(paragraph.trim()); paragraph = ''; }
-    else if (m[3] === 'tc') { cells?.push(cell.join(' ').trim()); cell = []; }
-    else if (m[3] === 'tr') { if (cells) out.push(cells.join(' | ')); cells = null; }
+    else if (m[4] === 'p') { if (cells) cell.push(paragraph.trim()); else out.push(paragraph.trim()); paragraph = ''; }
+    else if (m[3]) span = Math.min(Number(m[3]), 63);
+    else if (m[4] === 'tc') {
+      // A merged cell keeps the width it covers, so amounts stay in their column.
+      cells?.push(cell.join(' ').trim(), ...Array<string>(Math.max(span - 1, 0)).fill(''));
+      cell = [];
+      span = 1;
+    } else if (m[4] === 'tr') {
+      if (cells) out.push(cells.filter(Boolean).length > 1 ? cells.join(' | ') : cells.join(''));
+      cells = null;
+    }
     else cells = [];
   }
   return out.filter(Boolean);

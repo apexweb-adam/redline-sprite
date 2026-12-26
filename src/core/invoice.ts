@@ -1,42 +1,88 @@
+import { cents, currencyOf, money } from './money.ts';
 import type { Block, Finding, Vendor } from './types.ts';
 
 export const splitRow = (text: string) => text.split('|').map((cell) => cell.trim());
 
-const AMOUNT = /^(\()?(-)?\s*([A-Z]{3}\s|[$\u20ac\u00a3])?\s*(-)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(\s[A-Z]{3})?\s*\)?$/;
-
-/** Parses "$1,008.00", "USD 1,008.00" or "1,008.00 USD" to 100800. Integer cents, so totals never drift. */
-export function cents(value: string): number | null {
-  const m = AMOUNT.exec(value.trim());
-  if (!m) return null;
-  const amount = Number(m[5]!.replaceAll(',', '')) * 100 + Number((m[6] ?? '0').padEnd(2, '0'));
-  return m[1] || m[2] || m[4] ? -amount : amount;
-}
-
-const currencyOf = (value: string) => {
-  const m = AMOUNT.exec(value.trim());
-  const code = (m?.[3] ?? m?.[7])?.trim();
-  return code && (code.length === 3 ? `${code} ` : code);
-};
-
-export const money = (value: number, currency = '$') =>
-  `${value < 0 ? '-' : ''}${currency}${(Math.abs(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 export interface InvoiceResult { findings: Finding[]; billed: number | null; payable: number | null; currency: string }
 
-type Row = 'line' | 'count' | 'section' | 'subtotal' | 'tax' | 'total' | 'payment';
+type Row = 'line' | 'info' | 'section' | 'subtotal' | 'tax' | 'total' | 'payment' | 'unclear';
+
+const words = (list: string) => new Set(list.split(' '));
+const TAX = /\b(?:tax|vat|gst|hst|pst|qst)\b/i;
+const TAX_WORDS = words('tax vat gst hst pst qst sales state local city county federal estimated total plus add and at of on the rate output standard reduced subtotal net usd eur gbp cad aud nzd uk us');
+const TOTAL_WORDS = words('total grand invoice gross final order overall amount balance sum due payable owed owing to pay now price charges for this inc incl including includes inclusive with after and plus all taxes tax vat gst hst pst qst sales discount shipping usd eur gbp cad aud nzd chf in');
+const known = (label: string, list: Set<string>) => (label.toLowerCase().match(/[a-z]+/g) ?? []).every((w) => list.has(w));
 
 /** What a row without a quantity and price means, from its label. */
 function rowType(label: string): Row {
-  const tax = /\b(?:tax|vat|gst)\b/i.test(label);
-  if (/^(?:total )?(?:hours|qty|quantity|units|items)$/i.test(label)) return 'count';
-  if (/^(?:sub[\s-]?total|net (?:amount|total|price)|total net)\b/i.test(label)) return 'subtotal';
+  const tax = TAX.test(label);
+  if (/^total (?:hours|qty|quantity|units|items)\b|^(?:hours|qty|quantity|units|items)$/i.test(label)) return 'info';
+  // Tax that is already inside the prices is a note, not a charge.
+  if (tax && /^(?:incl|of which|thereof)|\bincluded\b/i.test(label)) return 'info';
+  if (/^(?:sub[\s-]?total|total net|net(?: (?:amount|total|price|value|sum))?(?! \w)|(?:taxable|pre-?tax) (?:amount|total))\b/i.test(label)) return 'subtotal';
   if (/\bsub[\s-]?total\b/i.test(label)) return 'section';
-  if (/^(?:(?:grand|invoice) )?total\b|^(?:amount|balance) (?:due|payable)\b/i.test(label)) {
-    if (/\b(?:excl\w*|excluding|before|without|ex)\b/i.test(label)) return 'subtotal';
-    return tax && !/\b(?:incl\w*|with|after|and|plus)\b/i.test(label) ? 'tax' : 'total';
+  if (/^total (?:paid|payments?|credits?|savings?|discounts?)\b/i.test(label)) return 'payment';
+  if (/^(?:(?:grand|invoice|gross|final|order|overall) )?total\b|^(?:net )?(?:amount|balance|sum) (?:due|payable|owed|owing|to pay)\b|^(?:total|net|gross) (?:due|payable)\b|^gross(?: amount)?$/i.test(label)) {
+    if (/\b(?:excl\w*|before|without|ex|pre-?tax|net)\b/i.test(label)) return /^net\b/i.test(label) ? 'total' : 'subtotal';
+    if (!known(label, TOTAL_WORDS)) return 'section';
+    return tax && !/\b(?:inc\w*|with|after|and|plus)\b|[+&]/i.test(label) ? 'tax' : 'total';
   }
-  if (tax) return 'tax';
+  if (/\btotal$/i.test(label)) return 'section';
+  if (tax && known(label, TAX_WORDS)) return 'tax';
+  if (tax && label.includes('%') && !/\b(?:prep|return|advi|consult|filing|service|software|complian|account|plan|audit|regist|train|support)/i.test(label)) return 'tax';
+  if (/\b(?:discount|rebate)\b/i.test(label)) return 'unclear';
   return /\b(?:paid|prepaid|deposit|payments? received|credit(?! card)|retainer (?:applied|used))\b/i.test(label) ? 'payment' : 'line';
+}
+
+/** The first cell that names a sum, wherever the row puts it. */
+function meaning(cells: string[]): Row {
+  for (const cell of cells.slice(0, -1)) {
+    const type = /[a-z]/i.test(cell) ? rowType(cell) : 'line';
+    if (type !== 'line') return type;
+  }
+  return 'line';
+}
+
+interface Columns { count: number; amounts: boolean; about: boolean; quantity: number; unit: number; adjusted: boolean }
+
+const AMOUNTS = /\b(?:amount|total|price|sum|cost|fee|charge|value|net|gross|usd|eur|gbp)s?\b|[$\u20ac\u00a3]/i;
+
+/** Reads a heading row. A row with numbers in it is not one, apart from a tax rate. */
+function readHeading(cells: string[]): Columns | null {
+  if (!cells.at(-1) || cells.some((c) => /\d/.test(c.replace(/\d+(?:\.\d+)?\s*%/g, '')))) return null;
+  const inner = cells.slice(0, -1);
+  const quantity = inner.findIndex((c) => /^(?:qty|quantity|hours|hrs|units|days|months|count|pcs)\b/i.test(c));
+  const price = inner.findIndex((c) => /\b(?:price|rate|cost|each)\b/i.test(c));
+  const unit = price >= 0 ? price : inner.findIndex((c) => /^unit$/i.test(c));
+  const priced = quantity >= 0 && unit >= 0;
+  // A table about the invoice itself, such as its number and date, holds nothing to add up.
+  const about = !priced && cells.some((c) => /\b(?:invoice|terms|due|customer|account|p\.?o)\b/i.test(c));
+  return {
+    count: cells.length, quantity, unit, about,
+    amounts: AMOUNTS.test(cells.at(-1)!) && !about,
+    adjusted: cells.some((c) => /\b(?:discount|disc|tax|vat|gst|hst)\b/i.test(c) && !/\b(?:inc|ex)/i.test(c)),
+  };
+}
+
+const NUMBER = /^((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(hrs?|hours?|h|days?|d|weeks?|wks?|months?|mos?|years?|yrs?|units?|pcs?|pieces?|ea|each|items?|x)?\.?$/i;
+const PER = /\s*(?:\/|\bper\b)\s*(hr|hour|h|day|d|week|wk|month|mo|year|yr|unit|pc|piece|ea|each|item)\.?$|\s+(ea|each)\.?$/i;
+const TIME = /^[hdwmy]/i;
+
+/**
+ * What quantity times price comes to. Null means the row has no such sum to check, and
+ * undefined means it has one that cannot be read with certainty.
+ */
+function product(quantity: string, unit: string, last: number): number | null | undefined {
+  const q = NUMBER.exec(quantity);
+  const per = PER.exec(unit);
+  const price = cents(unit.replace(PER, ''));
+  if (q && price !== null) {
+    const [a, b] = [q[2], per?.[1]];
+    if (a && b && (TIME.test(a) || TIME.test(b)) && a[0]!.toLowerCase() !== b[0]!.toLowerCase()) return undefined;
+    return Math.round(Number(q[1]!.replaceAll(',', '')) * price);
+  }
+  if (price === last) return null;
+  return (!q && /\d/.test(quantity)) || (price === null ? /\d/.test(unit) : true) ? undefined : null;
 }
 
 /** Judges a sum only when every row above it was understood. Otherwise it says the sum was not checked. */
@@ -53,48 +99,65 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
   let payable: number | null = null;
   let currency = '$';
   let lastRow = -1;
+  let columns: Columns | null = null;
 
-  const add = (block: number, rule: string, severity: Finding['severity'], title: string, why: string, value: string | null) =>
-    findings.push({ rule, severity, title, why, block, quote: blocks[block]!.text, replace: value && blocks[block]!.text.replace(/[^|]*$/, ` ${value}`) });
+  /** Points at the amount, the last cell of the row. */
+  const add = (block: number, rule: string, severity: Finding['severity'], title: string, why: string, value: string) => {
+    const { text } = blocks[block]!;
+    const cell = text.slice(text.lastIndexOf('|') + 1);
+    const at = text.length - cell.trimStart().length;
+    findings.push({ rule, severity, title, why, block, at, quote: cell.trim(), replace: value });
+  };
   const notChecked = (block: number) => {
-    if (!skipped) add(block, 'unread', 'medium', 'Not checked', 'The rows are not clear enough to add up. Check the total yourself.', null);
+    if (!skipped) findings.push({
+      rule: 'unread', severity: 'medium', title: 'Not checked', why: 'The rows are not clear enough to add up. Check the total yourself.',
+      block, at: 0, quote: blocks[block]!.text, replace: null,
+    });
     skipped = true;
   };
 
   blocks.forEach((block, i) => {
     if (block.type !== 'row') return;
-    const first = lastRow < 0;
+    if (lastRow !== i - 1) columns = null;
     lastRow = i;
     const cells = splitRow(block.text);
-    const label = cells[0]!;
-    const last = cents(cells.at(-1)!);
+    const heading = readHeading(cells);
+    if (heading && (!columns || heading.amounts)) { columns = heading; return; }
+    const amount = cells.at(-1)!;
+    const last = cents(amount);
+    if (columns && !columns.amounts && !(last !== null && currencyOf(amount) && !columns.about)) return;
     if (last === null) {
-      // The heading row has no amounts. Later, an amount in a form we cannot read must not be ignored.
-      if (!first && /\d/.test(cells.at(-1)!)) unclear = true;
+      // An amount in a form we cannot read must not be ignored.
+      if (/\d/.test(amount)) unclear = true;
       return;
     }
-    currency = currencyOf(cells.at(-1)!) ?? currency;
+    currency = currencyOf(amount) ?? currency;
     const show = (value: number) => money(value, currency);
 
-    const unit = cells.length >= 4 ? cents(cells.at(-2)!) : null;
-    const quantity = cells.length >= 4 && cells.at(-3) ? Number(cells.at(-3)!.replaceAll(',', '')) : NaN;
-    const priced = unit !== null && Number.isFinite(quantity) && !/^(?:grand )?total$/i.test(label);
-    const type = priced ? 'line' : rowType(label);
+    const fits = columns?.count === cells.length ? columns : null;
+    const named = fits !== null && fits.quantity >= 0 && fits.unit >= 0;
+    const quantity = named ? cells[fits.quantity]! : cells.length >= 4 ? cells.at(-3)! : '';
+    const unit = named ? cells[fits.unit]! : cells.length >= 4 ? cells.at(-2)! : '';
+    const numeric = NUMBER.test(quantity) && cents(unit.replace(PER, '')) !== null;
+    const type = numeric && !cells.some((c) => /^(?:grand )?total$/i.test(c)) ? 'line' : meaning(cells);
 
-    if (type === 'count') return;
-    if (type === 'payment') { unclear = true; return; }
-    if (type === 'line') {
+    if (type === 'info') return;
+    if (type === 'payment' || (type === 'unclear' && last > 0)) { unclear = true; return; }
+    if (type === 'line' || type === 'unclear') {
       lines++;
       const key = cells.join('|').toLowerCase();
       if (seen.has(key)) {
-        findings.push({ rule: 'duplicate-line', severity: 'high', title: 'Charged twice', why: `An identical line for ${show(last)} appears above.`, block: i, quote: block.text, replace: '' });
+        findings.push({ rule: 'duplicate-line', severity: 'high', title: 'Charged twice', why: `An identical line for ${show(last)} appears above.`, block: i, at: 0, quote: block.text, replace: '' });
         return;
       }
       seen.add(key);
-      const due = priced ? Math.round(quantity * unit) : last;
-      correct += due;
-      section += due;
-      if (due !== last) add(i, 'line-math', 'high', 'Line does not add up', `${cells.at(-3)} at ${cells.at(-2)} is ${show(due)}, not ${show(last)}.`, show(due));
+      let due = type === 'line' && (!fits || named || numeric) ? product(quantity, unit, last) : null;
+      // A discount or tax between price and amount, or unnamed columns, can explain a difference.
+      const extra = fits ? fits.adjusted || !named : cells.length > 4 && cells.slice(1, -3).some((c) => cents(c) !== null);
+      if (due === undefined || fits?.adjusted || (extra && due !== null && due !== last)) { unclear = true; due = null; }
+      correct += due ?? last;
+      section += due ?? last;
+      if (due !== null && due !== last) add(i, 'line-math', 'high', 'Line does not add up', `${quantity} at ${unit} is ${show(due)}, not ${show(last)}.`, show(due));
       return;
     }
     if (unclear || !lines) return notChecked(i);
@@ -124,13 +187,14 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
   const vendor = vendors.find((v) => body.includes(v.name.toLowerCase()));
   if (vendor) {
     blocks.forEach((block, i) => {
-      const m = /\b(?:account|iban)\b[^\d]{0,20}((?:[A-Z]{2}\d{2}\s?)?\d[\d\s-]{5,}\d)/i.exec(block.text);
-      if (!m || m[1]!.replace(/\W/g, '') === vendor.account.replace(/\W/g, '')) return;
-      findings.push({
-        rule: 'bank-change', severity: 'critical', title: 'The bank account changed',
-        why: `Your record for ${vendor.name} says ${vendor.account}. Call them on a number you already have before you pay.`,
-        block: i, quote: m[1]!, replace: vendor.account,
-      });
+      for (const m of block.text.matchAll(/\b(?:account|iban)\b[^\d]{0,20}((?:[A-Z]{2}\d{2}\s?)?\d[\d\s-]{5,}\d)/dgi)) {
+        if (m[1]!.replace(/\W/g, '') === vendor.account.replace(/\W/g, '')) continue;
+        findings.push({
+          rule: 'bank-change', severity: 'critical', title: 'The bank account changed',
+          why: `Your record for ${vendor.name} says ${vendor.account}. Call them on a number you already have before you pay.`,
+          block: i, at: m.indices![1]![0], quote: m[1]!, replace: vendor.account,
+        });
+      }
     });
   }
   return { findings, billed, payable, currency };

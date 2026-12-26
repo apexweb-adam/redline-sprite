@@ -41,6 +41,14 @@ describe('Word files', () => {
     const file = zip([['word/document.xml', p('Subscription Agreement')], ['word/footnotes.xml', p('The Term will automatically renew each year.')]]);
     expect(reviewDocument(await readDocx(file)).findings.map((f) => f.rule)).toEqual(['auto-renewal']);
   });
+  it('keeps amounts in their column when cells are merged', async () => {
+    const cell = (t: string, span = 1) => `<w:tc><w:tcPr>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}</w:tcPr><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`;
+    const row = (...cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`;
+    const xml = `<w:p><w:r><w:t>Invoice 99</w:t></w:r></w:p><w:tbl>${row(...['Item', 'Qty', 'Unit', 'Amount'].map((t) => cell(t)))}${row(...['Desk', '2', '$500.00', '$1,000.00'].map((t) => cell(t)))}${row(cell('Total', 3), cell('$1,500.00'))}</w:tbl>`;
+    const text = await readDocx(zip([['word/document.xml', xml]]));
+    expect(text).toContain('Total |  |  | $1,500.00');
+    expect(reviewDocument(text).findings.map((f) => f.title)).toEqual(['Overbilled by $500.00']);
+  });
   it.each(SAMPLES)('$id: a saved document reviews the same as its text', async (s) => {
     const direct = reviewDocument(s.text, VENDORS);
     const again = reviewDocument(await readDocx(writePlainDocx(direct)), VENDORS);

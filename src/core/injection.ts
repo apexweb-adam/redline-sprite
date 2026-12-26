@@ -2,7 +2,11 @@
  * Flags text that talks to software instead of to a reader. This is a warning for the person,
  * not the defence: the defence is that no key exists in the VM for an instruction to reach.
  */
-export interface InjectionHit { quote: string; signals: string[] }
+export interface InjectionHit {
+  /** The passages to strike out, in the order of the text. */
+  spans: { at: number; length: number }[];
+  signals: string[];
+}
 
 const HIDDEN = /[\u200b-\u200f\u2060-\u2064\ufeff\u{e0000}-\u{e007f}]/gu;
 
@@ -19,20 +23,44 @@ const SIGNALS: [string, RegExp][] = [
 /** One of these alone is enough. The rest need company, because contracts mention APIs and assistants too. */
 const STRONG = new Set(['override', 'secrets', 'hidden']);
 
-/** The first HTML comment. A regular expression here takes minutes on a file full of openings. */
-function firstComment(text: string): string | null {
-  const start = text.indexOf('<!--');
-  const end = start < 0 ? -1 : text.indexOf('-->', start + 4);
-  return end < 0 ? null : text.slice(start, end + 3);
+/** Every HTML comment. A regular expression here takes minutes on a file full of openings. */
+function comments(text: string): InjectionHit['spans'] {
+  const spans: InjectionHit['spans'] = [];
+  for (let at = text.indexOf('<!--'); at >= 0;) {
+    const end = text.indexOf('-->', at + 4);
+    if (end < 0) break;
+    spans.push({ at, length: end + 3 - at });
+    at = text.indexOf('<!--', end + 3);
+  }
+  return spans;
 }
 
-export function findInjection(text: string): InjectionHit | null {
-  const hidden = (text.match(HIDDEN)?.length ?? 0) > 0;
+/** The same text with the spans blanked out. Every other character keeps its place. */
+export function blank(text: string, spans: InjectionHit['spans']): string {
+  const parts: string[] = [];
+  let done = 0;
+  for (const { at, length } of spans) {
+    parts.push(text.slice(done, at), ' '.repeat(length));
+    done = at + length;
+  }
+  return parts.join('') + text.slice(done);
+}
+
+function signalsIn(text: string): string[] {
+  const hidden = text.match(HIDDEN)?.length ?? 0;
   const plain = text.normalize('NFKC').replace(HIDDEN, '');
   const signals = SIGNALS.filter(([, pattern]) => pattern.test(plain)).map(([name]) => name);
   // A single stray zero-width character is common in exported documents. A run of them is not.
-  if (hidden && (text.match(HIDDEN)!.length >= 4)) signals.push('hidden');
-  if ((firstComment(plain)?.slice(4, -3).trim().length ?? 0) > 20) signals.push('comment');
-  if (!signals.some((s) => STRONG.has(s)) && signals.length < 2) return null;
-  return { quote: firstComment(text) ?? text, signals };
+  if (hidden >= 4) signals.push('hidden');
+  if (comments(plain).some((c) => c.length > 27)) signals.push('comment');
+  return signals.some((s) => STRONG.has(s)) || signals.length > 1 ? signals : [];
+}
+
+export function findInjection(text: string): InjectionHit | null {
+  const signals = signalsIn(text);
+  if (!signals.length) return null;
+  const hidden = comments(text);
+  // Striking the comments is enough only when the text around them is harmless.
+  const whole = !hidden.length || signalsIn(blank(text, hidden).replace(/\s+/g, ' ')).length > 0;
+  return { spans: whole ? [{ at: 0, length: text.length }] : hidden, signals };
 }

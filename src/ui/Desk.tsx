@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { writeRedlineDocx } from '../core/docx.ts';
-import { money } from '../core/invoice.ts';
+import { money } from '../core/money.ts';
 import type { Review, ReviewedBlock, Segment } from '../core/types.ts';
 import type { Status } from './api.ts';
 
@@ -108,7 +108,7 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
               <p className="call">{review.verdict}</p>
               <p>{review.billed !== undefined && review.payable !== undefined && review.billed !== review.payable
                 ? `Billed ${money(review.billed, review.currency)}. You owe ${money(review.payable, review.currency)}.`
-                : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : 'None of the rules matched. Read it before you sign.'}</p>
+                : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : `None of the rules matched. ${review.kind === 'invoice' ? 'Check it before you pay.' : 'Read it before you sign.'}`}</p>
               <button type="button" className="primary" onClick={() => save(review, name)}>Download Word redline</button>
             </div>
             <ol>

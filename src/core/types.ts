@@ -17,6 +17,8 @@ export interface Finding {
   why: string;
   block: number;
   quote: string;
+  /** Where `quote` starts in the block. */
+  at: number;
   /** What `quote` becomes. An empty string strikes it out. Null means there is no safe automatic edit. */
   replace: string | null;
 }

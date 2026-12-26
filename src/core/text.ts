@@ -1,10 +1,15 @@
+import { cents } from './money.ts';
 import type { Block } from './types.ts';
 
 export const MAX_TEXT = 2_000_000;
 
 const HEADING = /^(?:\d+(?:\.\d+)*[.)]?\s+)?[A-Z][^.!?|]{1,80}$/;
 
-const isRow = (line: string) => (line.match(/\|/g)?.length ?? 0) >= 2;
+/** Two cells make a row only when the second is an amount. One bar in a sentence is not a table. */
+const isRow = (line: string) => {
+  const bar = line.indexOf('|');
+  return bar >= 0 && (line.includes('|', bar + 1) || cents(line.slice(bar + 1)) !== null);
+};
 
 /** Splits plain text into a title, headings, paragraphs and table rows. */
 export function parseBlocks(source: string): Block[] {
@@ -42,17 +47,18 @@ export function parseBlocks(source: string): Block[] {
 const ABBREVIATION = /(?:\b(?:Inc|Ltd|Co|Corp|No|Nos|Sec|Art|vs|e\.g|i\.e|U\.S|Mr|Ms|Dr))\.$/;
 const CLAUSE_NUMBER = /^\d+(?:\.\d+)*\.$/;
 
-export function sentences(text: string): string[] {
-  const out: string[] = [];
-  let start = 0;
+export function sentences(text: string): { text: string; at: number }[] {
+  const out: { text: string; at: number }[] = [];
+  let start = text.length - text.trimStart().length;
   for (const match of text.matchAll(/[.!?]["')\u201d]?\s+(?=["'(\u201c]?[A-Z0-9])/g)) {
     const end = match.index + match[0].trimEnd().length;
     // Only the last few characters matter. Testing the whole sentence each time is slow on hostile text.
     if (ABBREVIATION.test(text.slice(Math.max(start, end - 16), end))) continue;
     if (end - start < 16 && CLAUSE_NUMBER.test(text.slice(start, end))) continue;
-    out.push(text.slice(start, end));
+    out.push({ text: text.slice(start, end), at: start });
     start = match.index + match[0].length;
   }
-  if (start < text.length) out.push(text.slice(start));
+  const last = text.slice(start).trimEnd();
+  if (last) out.push({ text: last, at: start });
   return out;
 }
