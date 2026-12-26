@@ -1,0 +1,60 @@
+import { deflateRawSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { readDocument, readDocx, writePlainDocx, writeRedlineDocx } from '../src/core/docx.ts';
+import { reviewDocument } from '../src/core/review.ts';
+import { SAMPLES, VENDORS } from '../src/samples/index.ts';
+
+const raw = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+/** A minimal compressed .docx, the way Word writes one. */
+function compressed(xml: string): Uint8Array<ArrayBuffer> {
+  const name = Buffer.from('word/document.xml');
+  const data = deflateRawSync(xml);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(30 + name.length + data.length, 16);
+  return new Uint8Array(Buffer.concat([local, name, data, central, name, end]));
+}
+
+describe('Word files', () => {
+  it.each(SAMPLES)('$id: a saved document reviews the same as its text', async (s) => {
+    const direct = reviewDocument(s.text, VENDORS);
+    const again = reviewDocument(await readDocx(writePlainDocx(direct)), VENDORS);
+    const seen = (r: typeof direct) => r.findings.map((f) => [f.rule, f.quote.replace(/\s+/g, ' ')]);
+    expect(seen(again)).toEqual(seen(direct));
+  });
+  it('writes real tracked changes with unique ids', () => {
+    const xml = raw(writeRedlineDocx(reviewDocument(SAMPLES[0]!.text)));
+    expect(xml).toMatch(/<w:del w:id="\d+" w:author="RedlineSprite"[^>]*><w:r><w:delText/);
+    expect(xml).toMatch(/<w:ins w:id="\d+"/);
+    const ids = [...xml.matchAll(/w:id="(\d+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('escapes markup and drops characters Word rejects', async () => {
+    const bytes = writePlainDocx(reviewDocument('Deed\n\nA <b>bold</b> & "odd"\u0001 clause'));
+    expect(raw(bytes)).toContain('&quot;odd&quot; clause'.replaceAll('&quot;', '"'));
+    expect(await readDocx(bytes)).toBe('Deed\n\nA <b>bold</b> & "odd" clause');
+  });
+  it('reads compressed files and ignores text that was already deleted', async () => {
+    const xml = '<w:p><w:r><w:t>Kept &amp; read</w:t></w:r><w:del><w:r><w:delText>gone</w:delText></w:r></w:del></w:p>';
+    expect(await readDocx(compressed(xml))).toBe('Kept & read');
+  });
+  it('stops a file that unpacks to far more than its size', async () => {
+    await expect(readDocx(compressed(' '.repeat(21_000_000)))).rejects.toThrow('20 MB');
+  });
+  it('explains files it cannot read', async () => {
+    await expect(readDocument('a.docx', new Uint8Array(40))).rejects.toThrow('not a readable Word file');
+    await expect(readDocument('a.pdf', new Uint8Array(4))).rejects.toThrow('not a Word, text or Markdown file');
+  });
+});
