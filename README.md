@@ -26,7 +26,7 @@ On the demo page, press **Key inside the machine**, then **Key behind the connec
 * **Invoices**: lines that do not add up, lines charged twice, wrong tax and totals, a bank account that differs from your records.
 * **Hidden orders for AI agents**, in any of them.
 
-Each finding comes with replacement wording. The result is a Word file with real tracked changes that the other side can accept or reject one by one. The review is plain code with no language model, so the same file always gets the same answer. If a passage is too long to check, it says so. It reads body text, tables, footnotes and endnotes, but not pictures, comments, headers or footers.
+Each finding comes with replacement wording. The result is a Word file with real tracked changes that the other side can accept or reject one by one. The review is plain code with no language model, so the same file always gets the same answer. If a passage is too long to check, it says so. It reads body text, tables, footnotes and endnotes (which move to the end of the redline), but not pictures, comments, headers or footers.
 
 ## Measurements
 
@@ -42,11 +42,11 @@ Recorded on a shared Linux server (AMD EPYC-Milan, Node 24.22.1) with `npm run b
 
 | Time for one full review | Words | Median (p50) | p95 |
 | - | -: | -: | -: |
-| Veltrane subscription agreement | 281 | 0.19 ms | 0.35 ms |
+| Veltrane subscription agreement | 281 | 0.20 ms | 0.33 ms |
 | Orrin Labs mutual NDA | 244 | 0.14 ms | 0.24 ms |
-| Brightwell invoice INV-2048 | 138 | 0.23 ms | 0.29 ms |
+| Brightwell invoice INV-2048 | 138 | 0.27 ms | 0.42 ms |
 | Studio lease addendum | 97 | 0.05 ms | 0.08 ms |
-| Long contract | 15,503 | 12.16 ms | 13.85 ms |
+| Long contract | 15,503 | 12.38 ms | 18.69 ms |
 
 | Accuracy | Caught | False alarms |
 | - | -: | -: |

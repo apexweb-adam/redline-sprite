@@ -57,9 +57,14 @@ const unescape = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (
 export async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const main = await readEntry(bytes, 'word/document.xml');
   if (main === null) throw new Error('This Word file has no document inside.');
-  // Terms can hide in notes, so they are read as extra paragraphs at the end.
+  // Terms can hide in notes, so they are read too, under a heading of their own at the end.
   const notes = await Promise.all(['word/footnotes.xml', 'word/endnotes.xml'].map((name) => readEntry(bytes, name)));
-  const xml = [main, ...notes].join('\n');
+  const body = paragraphs(main);
+  const extra = notes.flatMap((xml) => (xml ? paragraphs(xml) : []));
+  return [...body, ...(extra.length ? ['Footnotes', ...extra] : [])].join('\n\n');
+}
+
+function paragraphs(xml: string): string[] {
   const out: string[] = [];
   let paragraph = '';
   let cells: string[] | null = null;
@@ -72,7 +77,7 @@ export async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> 
     else if (m[3] === 'tr') { if (cells) out.push(cells.join(' | ')); cells = null; }
     else cells = [];
   }
-  return out.filter(Boolean).join('\n\n');
+  return out.filter(Boolean);
 }
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => {

@@ -1,5 +1,5 @@
 {
- "ranAt": "2026-12-26T12:50:31.713Z",
+ "ranAt": "2026-12-26T13:01:20.495Z",
  "platform": "linux x64",
  "node": "v24.22.1",
  "cpu": "AMD EPYC-Milan Processor",
@@ -1140,36 +1140,36 @@
    "name": "Veltrane subscription agreement",
    "words": 281,
    "runs": 2000,
-   "p50": 0.188,
-   "p95": 0.348
+   "p50": 0.197,
+   "p95": 0.325
   },
   {
    "name": "Orrin Labs mutual NDA",
    "words": 244,
    "runs": 2000,
-   "p50": 0.141,
-   "p95": 0.244
+   "p50": 0.142,
+   "p95": 0.236
   },
   {
    "name": "Brightwell invoice INV-2048",
    "words": 138,
    "runs": 2000,
-   "p50": 0.233,
-   "p95": 0.291
+   "p50": 0.267,
+   "p95": 0.421
   },
   {
    "name": "Studio lease addendum",
    "words": 97,
    "runs": 2000,
-   "p50": 0.05,
-   "p95": 0.076
+   "p50": 0.051,
+   "p95": 0.079
   },
   {
    "name": "Long contract",
    "words": 15503,
    "runs": 60,
-   "p50": 12.161,
-   "p95": 13.853
+   "p50": 12.385,
+   "p95": 18.687
   }
  ]
 }

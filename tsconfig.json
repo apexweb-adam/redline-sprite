@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
     "resolveJsonModule": true, "skipLibCheck": true, "noEmit": true
   },
-  "include": ["src", "server", "bench", "tests", "e2e", "*.ts"]
+  "include": ["src", "server", "bench", "scripts", "tests", "e2e", "*.ts"]
 }

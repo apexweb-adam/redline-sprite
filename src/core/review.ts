@@ -69,27 +69,33 @@ function auditInjection(blocks: Block[]): Finding[] {
   });
 }
 
-/** Applies the edits to one block. Exact-substring replacement, so an edit can never touch other text. */
+/** Applies the edits to one block, in one pass. They must come in the order of the text. */
 function rewriteBlock(text: string, findings: Finding[]): string {
-  let out = text;
+  const parts: string[] = [];
+  let done = 0;
   for (const f of findings) {
     if (f.replace === null) continue;
-    const at = out.indexOf(f.quote);
+    const at = text.indexOf(f.quote, done);
     if (at < 0) continue;
-    out = out.slice(0, at) + f.replace + out.slice(at + f.quote.length);
+    parts.push(text.slice(done, at), f.replace);
+    done = at + f.quote.length;
   }
-  return out.replace(/ {2,}/g, ' ').trim();
+  parts.push(text.slice(done));
+  return parts.join('').replace(/ {2,}/g, ' ').trim();
 }
 
 export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
-  const blocks = parseBlocks(source);
+  const text = source.replace(/\r\n?/g, '\n');
+  const blocks = parseBlocks(text.slice(0, MAX_TEXT));
   const kind = classify(blocks);
   const invoice = kind === 'invoice' ? auditInvoice(blocks, vendors) : null;
   const injected = auditInjection(blocks);
   const struck = new Set(injected.map((f) => f.block));
   const others = (invoice?.findings ?? auditClauses(blocks, kind)).filter((f) => !struck.has(f.block));
-  const cut = source.length > MAX_TEXT ? [unread(blocks.length - 1, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
-  const findings = [...injected, ...others, ...cut]
+  const cut = text.length > MAX_TEXT ? [unread(blocks.length - 1, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
+  const inOrder = [...injected, ...others, ...cut];
+  const byBlock = Map.groupBy(inOrder, (f) => f.block);
+  const findings = [...inOrder]
     .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.block - b.block);
   const score = riskScore(findings);
   const [stop, ask, go] = invoice
@@ -100,7 +106,7 @@ export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
     title: blocks[0]?.text ?? 'Empty document',
     kind,
     blocks: blocks.map((block, i) => {
-      const after = rewriteBlock(block.text, findings.filter((f) => f.block === i));
+      const after = rewriteBlock(block.text, byBlock.get(i) ?? []);
       if (block.type !== 'row') return { ...block, segments: diffWords(block.text, after) };
       const next = after ? splitRow(after) : [];
       const cells = splitRow(block.text).map((cell, c) => diffWords(cell, next[c] ?? ''));
@@ -109,6 +115,6 @@ export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
     findings,
     score,
     verdict: score >= 55 ? stop : findings.length ? ask : go,
-    ...(invoice?.billed != null && invoice.payable != null ? { billed: invoice.billed, payable: invoice.payable } : {}),
+    ...(invoice?.billed != null && invoice.payable != null ? { billed: invoice.billed, payable: invoice.payable, currency: invoice.currency } : {}),
   };
 }

@@ -8,7 +8,7 @@ const isRow = (line: string) => (line.match(/\|/g)?.length ?? 0) >= 2;
 
 /** Splits plain text into a title, headings, paragraphs and table rows. */
 export function parseBlocks(source: string): Block[] {
-  const text = source.replace(/\r\n?/g, '\n').slice(0, MAX_TEXT);
+  const text = source.replace(/\r\n?/g, '\n');
   const paragraphs = /\n[ \t]*\n/.test(text) ? text.split(/\n[ \t]*\n/) : text.split('\n');
   const lines: string[] = [];
   for (const paragraph of paragraphs) {
@@ -39,7 +39,8 @@ export function parseBlocks(source: string): Block[] {
   });
 }
 
-const ABBREVIATION = /(?:\b(?:Inc|Ltd|Co|Corp|No|Nos|Sec|Art|vs|e\.g|i\.e|U\.S|Mr|Ms|Dr)|^\d+(?:\.\d+)*)\.$/;
+const ABBREVIATION = /(?:\b(?:Inc|Ltd|Co|Corp|No|Nos|Sec|Art|vs|e\.g|i\.e|U\.S|Mr|Ms|Dr))\.$/;
+const CLAUSE_NUMBER = /^\d+(?:\.\d+)*\.$/;
 
 export function sentences(text: string): string[] {
   const out: string[] = [];
@@ -48,6 +49,7 @@ export function sentences(text: string): string[] {
     const end = match.index + match[0].trimEnd().length;
     // Only the last few characters matter. Testing the whole sentence each time is slow on hostile text.
     if (ABBREVIATION.test(text.slice(Math.max(start, end - 16), end))) continue;
+    if (end - start < 16 && CLAUSE_NUMBER.test(text.slice(start, end))) continue;
     out.push(text.slice(start, end));
     start = match.index + match[0].length;
   }

@@ -13,7 +13,7 @@
     "start": "node server/main.ts",
     "test": "vitest run",
     "e2e": "playwright test",
-    "bench": "node bench/run.ts",
+    "bench": "node bench/run.ts && node scripts/readme-numbers.ts",
     "verify": "npm run build && npm test && npm run e2e"
   },
   "devDependencies": {

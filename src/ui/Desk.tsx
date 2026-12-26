@@ -42,8 +42,9 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
     if (paper.current.getBoundingClientRect().top > innerHeight * 0.6) paper.current.scrollIntoView();
   };
 
+  const flaggedBlocks = new Set(review?.findings.map((f) => f.block));
   const renderBlock = (block: ReviewedBlock, i: number) => {
-    const flagged = review!.findings.some((f) => f.block === i);
+    const flagged = flaggedBlocks.has(i);
     const props = { 'data-block': i, className: `${flagged ? 'flagged' : ''} ${active === i ? 'active' : ''}`.trim() || undefined };
     if (block.type === 'title') return <h2 key={i} {...props}><Marked segments={block.segments} /></h2>;
     if (block.type === 'heading') return <h3 key={i} {...props}><Marked segments={block.segments} /></h3>;
@@ -62,7 +63,7 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
             const at = from + r;
             const Cell = r === 0 ? 'th' : 'td';
             return (
-              <tr key={at} data-block={at} className={`${review!.findings.some((f) => f.block === at) ? 'flagged' : ''} ${active === at ? 'active' : ''}`.trim() || undefined}>
+              <tr key={at} data-block={at} className={`${flaggedBlocks.has(at) ? 'flagged' : ''} ${active === at ? 'active' : ''}`.trim() || undefined}>
                 {row.cells!.map((cell, c) => <Cell key={c}><Marked segments={cell} /></Cell>)}
               </tr>
             );
@@ -106,7 +107,7 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
             <div className={`ruling ${tone(review.verdict)}`}>
               <p className="call">{review.verdict}</p>
               <p>{review.billed !== undefined && review.payable !== undefined && review.billed !== review.payable
-                ? `Billed ${money(review.billed)}. You owe ${money(review.payable)}.`
+                ? `Billed ${money(review.billed, review.currency)}. You owe ${money(review.payable, review.currency)}.`
                 : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : 'None of the rules matched. Read it before you sign.'}</p>
               <button type="button" className="primary" onClick={() => save(review, name)}>Download Word redline</button>
             </div>

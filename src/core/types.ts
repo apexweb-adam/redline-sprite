@@ -37,6 +37,7 @@ export interface Review {
   /** Invoices only, in cents. */
   billed?: number;
   payable?: number;
+  currency?: string;
 }
 
 /** What the reader already knows about a vendor. Used to check where an invoice asks to be paid. */
