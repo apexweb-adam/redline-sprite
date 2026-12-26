@@ -39,16 +39,7 @@ test('each sample shows its own ruling', async ({ page }) => {
 test('a finding brings its clause into view', async ({ page }) => {
   await page.getByRole('button', { name: /Only they can walk away/ }).click();
   await expect(page.locator('.paper .active')).toContainText('Either party');
-  await expect(page.locator('.paper .active')).toBeInViewport({ ratio: page.viewportSize()!.width > 700 ? 0.5 : 0 }).catch(async (error) => {
-    // On a phone the sheet sits below the notes, so check it inside the sheet instead.
-    if (page.viewportSize()!.width > 700) throw error;
-    const inside = await page.locator('.paper').evaluate((p) => {
-      const a = p.querySelector('.active')!.getBoundingClientRect();
-      const b = p.getBoundingClientRect();
-      return a.top >= b.top - 1 && a.top < b.bottom;
-    });
-    expect(inside).toBe(true);
-  });
+  await expect(page.locator('.paper .active')).toBeInViewport({ ratio: 0.5 });
 });
 
 test('the attack takes the key on one side and nothing on the other', async ({ page }) => {
@@ -65,6 +56,7 @@ test('the invoice links to the attack', async ({ page }) => {
   await page.getByRole('button', { name: /Brightwell/ }).click();
   await page.getByRole('button', { name: /See what happens/ }).click();
   await expect(page.getByRole('heading', { name: 'Attack it yourself' })).toBeInViewport();
+  await expect(page.locator('.steps .bad')).toHaveCount(9);
 });
 
 test('downloads a Word file with tracked changes', async ({ page }) => {

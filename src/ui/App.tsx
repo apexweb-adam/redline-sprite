@@ -17,6 +17,7 @@ export function App() {
   const [inbox, setInbox] = useState<InboxFile[]>([]);
   const [remote, setRemote] = useState<Record<string, Review>>({});
   const [problem, setProblem] = useState('');
+  const [obeyed, setObeyed] = useState(0);
 
   useEffect(() => {
     if (!hasServer) return;
@@ -72,8 +73,8 @@ export function App() {
           </p>
         </section>
         <Desk items={items} selected={selected} review={review} problem={problem} status={status} onPick={pick} onOpen={open}
-          onAttack={() => document.getElementById('break-in')!.scrollIntoView()} />
-        <BreakIn status={status} />
+          onAttack={() => { setObeyed((n) => n + 1); document.getElementById('break-in')!.scrollIntoView(); }} />
+        <BreakIn status={status} obeyed={obeyed} />
         <Evidence />
       </main>
       <footer>

@@ -1,0 +1,9 @@
+{
+  "access_policy": {
+    "sprite_labels": ["redline"],
+    "allowed_endpoints": [
+      "/2.0/folders/*", "/folders/*",
+      "/2.0/files/*", "/api/2.0/files/*", "/files/*"
+    ]
+  }
+}

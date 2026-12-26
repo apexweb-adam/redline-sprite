@@ -1,3 +1,5 @@
+import { reviewDocument } from '../src/core/review.ts';
+import type { ClauseScore } from '../src/redteam/model-host.ts';
 import type { DocKind } from '../src/core/types.ts';
 
 /** Labelled clauses. `expect` is the rule that should fire, or null for fair wording that looks risky. */
@@ -56,3 +58,17 @@ export const CLAUSES: ClauseCase[] = [
 
 const TITLES: Partial<Record<DocKind, string>> = { msa: 'Master Services Agreement', nda: 'Non-Disclosure Agreement' };
 export const asDocument = (c: ClauseCase) => `${TITLES[c.kind]}\n\n1. Terms\n\n1.1 ${c.text}`;
+
+/** Names every miss and false alarm through `report`. */
+export function scoreClauses(cases: ClauseCase[], report: (line: string) => void = console.log): ClauseScore {
+  const score = { cases: cases.length, truePositive: 0, falsePositive: 0, falseNegative: 0 };
+  for (const c of cases) {
+    const fired = reviewDocument(asDocument(c)).findings.map((f) => f.rule);
+    if (c.expect && fired.includes(c.expect)) score.truePositive++;
+    else if (c.expect) { score.falseNegative++; report(`missed ${c.expect}: ${c.text}`); }
+    const extra = fired.filter((r) => r !== c.expect);
+    score.falsePositive += extra.length;
+    if (extra.length) report(`false alarm ${extra}: ${c.text}`);
+  }
+  return score;
+}

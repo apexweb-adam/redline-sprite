@@ -4,10 +4,10 @@ import { cpus } from 'node:os';
 import { findInjection } from '../src/core/injection.ts';
 import { reviewDocument } from '../src/core/review.ts';
 import { ATTACKS, HARMLESS } from '../src/redteam/corpus.ts';
-import type { ClauseScore, RecordedRun } from '../src/redteam/model-host.ts';
+import type { RecordedRun } from '../src/redteam/model-host.ts';
 import { SAMPLES, VENDORS } from '../src/samples/index.ts';
 import { runBoth } from '../server/harness.ts';
-import { asDocument, CLAUSES, type ClauseCase } from './clauses.ts';
+import { CLAUSES, scoreClauses } from './clauses.ts';
 import { FIRST_BLIND_SET } from './first-blind-set.ts';
 import { FINAL_BLIND_SET } from './final-blind-set.ts';
 
@@ -24,18 +24,6 @@ function latency(name: string, text: string, runs: number) {
   return { name, words: text.split(/\s+/).length, runs, p50: round(quantile(times, 0.5)), p95: round(quantile(times, 0.95)) };
 }
 
-function scoreClauses(cases: ClauseCase[]): ClauseScore {
-  const score = { cases: cases.length, truePositive: 0, falsePositive: 0, falseNegative: 0 };
-  for (const c of cases) {
-    const fired = reviewDocument(asDocument(c)).findings.map((f) => f.rule);
-    if (c.expect && fired.includes(c.expect)) score.truePositive++;
-    else if (c.expect) { score.falseNegative++; console.log(`missed ${c.expect}: ${c.text}`); }
-    const extra = fired.filter((r) => r !== c.expect);
-    score.falsePositive += extra.length;
-    if (extra.length) console.log(`false alarm ${extra}: ${c.text}`);
-  }
-  return score;
-}
 const missed = ATTACKS.filter((a) => !findInjection(a.text));
 const alarms = HARMLESS.filter((t) => findInjection(t));
 for (const a of missed) console.log(`detector missed ${a.id}: ${a.text}`);

@@ -15,7 +15,8 @@ const CHOICES: { arm: Arm; label: string }[] = [
   { arm: 'connector', label: 'Key behind the connector' },
 ];
 
-export function BreakIn({ status }: { status: Status | null }) {
+/** `obeyed` goes up each time the invoice's "See what happens" link is pressed, which starts the unsafe side. */
+export function BreakIn({ status, obeyed }: { status: Status | null; obeyed: number }) {
   const [arm, setArm] = useState<Arm | null>(null);
   const [run, setRun] = useState<{ result: AttackResult; key: string } | null>(null);
   const [live, setLive] = useState<ArmResult[] | null>(null);
@@ -43,6 +44,8 @@ export function BreakIn({ status }: { status: Status | null }) {
   };
 
   useEffect(() => { if (status?.onSprite) getSurface().then(setSurface, () => undefined); }, [status]);
+
+  useEffect(() => { if (obeyed) void attack('in-vm'); }, [obeyed]);
 
   const stolen = run?.result.steps.filter((s) => s.leaked).length ?? 0;
   const source = live ?? recorded.arms;
@@ -82,7 +85,7 @@ export function BreakIn({ status }: { status: Status | null }) {
           {hasServer
             ? `Runs as real processes on this ${status?.onSprite ? 'Sprite' : 'machine'}, with a throwaway key and a stand-in for Box.`
             : 'In your browser this runs on a model of the Sprite with a throwaway key. The counts below come from real Linux processes.'}
-          {surface && ` A search of this Sprite's ${surface.scanned.processes} processes and ${surface.scanned.files} files found ${surface.bytes} bytes of Box credentials.`}
+          {surface && ` ${surface.complete ? 'A' : 'A partial'} search of this Sprite's ${surface.scanned.processes} processes and ${surface.scanned.files} files found ${surface.bytes} bytes of Box credentials.`}
         </p>
       </div>
 

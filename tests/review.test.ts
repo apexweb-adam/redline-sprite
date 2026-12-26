@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CLAUSES, asDocument } from '../bench/clauses.ts';
+import { CLAUSES, asDocument, scoreClauses } from '../bench/clauses.ts';
+import { FINAL_BLIND_SET } from '../bench/final-blind-set.ts';
 import { FIRST_BLIND_SET } from '../bench/first-blind-set.ts';
+import evidence from '../public/evidence.json' with { type: 'json' };
 import { diffWords, side } from '../src/core/diff.ts';
 import { cents, money } from '../src/core/invoice.ts';
 import { reviewDocument, riskScore } from '../src/core/review.ts';
@@ -120,4 +122,9 @@ it('stays fast on text built to stall a pattern', () => {
     reviewDocument(`Agreement\n\n${text}`);
     expect(performance.now() - start, text.slice(0, 30)).toBeLessThan(3000);
   }
+});
+
+it('publishes the blind score that these exact rules get', () => {
+  expect(FINAL_BLIND_SET).toHaveLength(60);
+  expect(evidence.heldout).toEqual(scoreClauses(FINAL_BLIND_SET, () => undefined));
 });

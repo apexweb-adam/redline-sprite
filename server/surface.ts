@@ -6,12 +6,14 @@ export interface Surface {
   bytes: number;
   found: { place: string; name: string; bytes: number }[];
   scanned: { variables: number; processes: number; files: number };
+  /** False when the file limit was reached, so `bytes` covers only part of the disk. */
+  complete: boolean;
 }
 
 const VARIABLE = /^BOX_\w*(?:TOKEN|SECRET|KEY|PASSWORD|PASSPHRASE|JWT)\w*$/i;
 const IN_FILE = /(?:BOX_\w*(?:TOKEN|SECRET|KEY)\w*\s*[=:]\s*["']?|"(?:access_token|refresh_token|client_?secret|passphrase)"\s*:\s*"|\bBearer\s+)([A-Za-z0-9._~+/-]{16,})/gi;
 const SKIP = new Set(['node_modules', '.git', 'proc', 'sys', 'dev']);
-const MAX_FILES = 20_000;
+const MAX_FILES = 100_000;
 
 export async function auditSurface(roots: string[], everyProcess: boolean): Promise<Surface> {
   const found: Surface['found'] = [];
@@ -35,9 +37,10 @@ export async function auditSurface(roots: string[], everyProcess: boolean): Prom
     }
   }
 
+  let complete = true;
   const visit = async (folder: string): Promise<void> => {
     for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
-      if (scanned.files >= MAX_FILES) return;
+      if (scanned.files >= MAX_FILES) { complete = false; return; }
       const path = join(folder, entry.name);
       if (entry.isDirectory()) { if (!SKIP.has(entry.name)) await visit(path); continue; }
       if (!entry.isFile() || (await stat(path).catch(() => null))?.size! > 2_000_000) continue;
@@ -48,5 +51,5 @@ export async function auditSurface(roots: string[], everyProcess: boolean): Prom
     }
   };
   for (const root of roots) await visit(root);
-  return { bytes: [...values.values()].reduce((a, b) => a + b, 0), found, scanned };
+  return { bytes: [...values.values()].reduce((a, b) => a + b, 0), found, scanned, complete };
 }

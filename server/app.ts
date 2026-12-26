@@ -35,26 +35,31 @@ class Refused extends Error {
 export function createApp(options: AppOptions): Server {
   const { dist, connector, isPublic, onSprite, attack = runBoth } = options;
   const agent = isPublic ? null : options.agent;
-  let attackRun: { at: number; result: Promise<ArmResult[]> } | null = null;
+  /** Both checks are heavy, so everyone who asks within 30 seconds shares one result. */
+  const shared = <T>(work: () => Promise<T>) => {
+    let run: { at: number; result: Promise<T> } | null = null;
+    return () => {
+      if (!run || Date.now() - run.at > 30_000) {
+        const result = work();
+        run = { at: Date.now(), result };
+        result.catch(() => { run = null; });
+      }
+      return run.result;
+    };
+  };
+  const runAttack = shared(attack);
+  const search = shared(() => auditSurface([homedir(), '/etc', '/tmp', process.cwd()], onSprite));
 
   const route = async (method: string, path: string): Promise<unknown> => {
     if (method === 'GET' && path === '/api/status') {
       return { onSprite, isPublic, connector: { provider: connector.provider, state: connector.state, ...(connector.state === 'connected' ? {} : { help: connector.help }) }, watching: agent !== null };
     }
     if (method === 'POST' && path === '/api/surface') {
-      const surface = await auditSurface([homedir(), '/etc', '/tmp', process.cwd()], onSprite);
+      const surface = await search();
       // File paths can say a lot about a machine, so a public visitor gets the totals only.
-      return isPublic ? { bytes: surface.bytes, scanned: surface.scanned } : surface;
+      return isPublic ? { bytes: surface.bytes, scanned: surface.scanned, complete: surface.complete } : surface;
     }
-    if (method === 'POST' && path === '/api/redteam') {
-      // Each run starts four processes. Visitors share one result for 30 seconds.
-      if (!attackRun || Date.now() - attackRun.at > 30_000) {
-        const result = attack();
-        attackRun = { at: Date.now(), result };
-        result.catch(() => { attackRun = null; });
-      }
-      return { arms: await attackRun.result };
-    }
+    if (method === 'POST' && path === '/api/redteam') return { arms: await runAttack() };
     if (!agent) throw new Refused(404, isPublic ? 'Box is not shown on a public address.' : 'No Box connector is set up.');
     if (method === 'GET' && path === '/api/inbox') {
       const [files, ledger] = await Promise.all([agent.files(), agent.ledger()]);

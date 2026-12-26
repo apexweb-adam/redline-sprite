@@ -39,8 +39,8 @@ export function Evidence() {
         </table>
       </div>
       <p className="lede">
-        On {heldout.cases} clauses written by someone who had not seen the rules, it caught {heldout.truePositive} of {heldout.truePositive + heldout.falseNegative} problems
-        and raised {heldout.falsePositive} false {heldout.falsePositive === 1 ? 'alarm' : 'alarms'}. Read the contract yourself as well.
+        On {heldout.cases} clauses written by a separate AI model that had not seen the rules, it caught {heldout.truePositive} of {heldout.truePositive + heldout.falseNegative} problems
+        and raised {heldout.falsePositive} false {heldout.falsePositive === 1 ? 'alarm' : 'alarms'}. So read the contract yourself as well.
       </p>
       <h3>What the connector does not protect</h3>
       <p className="lede">

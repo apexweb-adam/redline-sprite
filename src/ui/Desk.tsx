@@ -38,6 +38,8 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
     const top = target.getBoundingClientRect().top - paper.current.getBoundingClientRect().top + paper.current.scrollTop;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     paper.current.scrollTo({ top: top - 120, behavior: calm ? 'auto' : 'smooth' });
+    // On a phone the sheet sits below the notes, so bring it up as well.
+    if (paper.current.getBoundingClientRect().top > innerHeight * 0.6) paper.current.scrollIntoView();
   };
 
   const renderBlock = (block: ReviewedBlock, i: number) => {
@@ -106,6 +108,7 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
               <p>{review.billed !== undefined && review.payable !== undefined && review.billed !== review.payable
                 ? `Billed ${money(review.billed)}. You owe ${money(review.payable)}.`
                 : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : 'No clause here breaks your playbook.'}</p>
+              <button type="button" className="primary" onClick={() => save(review, name)}>Download Word redline</button>
             </div>
             <ol>
               {review.findings.map((f, i) => (
@@ -119,8 +122,6 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
                 </li>
               ))}
             </ol>
-            <button type="button" className="primary" onClick={() => save(review, name)}>Download Word redline</button>
-            <p className="hint">Opens with tracked changes you can accept or reject one by one.</p>
           </>
         )}
       </aside>

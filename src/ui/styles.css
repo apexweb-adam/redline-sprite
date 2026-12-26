@@ -73,10 +73,11 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .sheet :is(td, th):not(:first-child) { text-align: end; padding-inline: 0.3rem 0; }
 del { color: var(--red); text-decoration: line-through 1.5px; background: var(--red-wash); }
 ins { color: var(--blue); text-decoration: underline 1.5px; text-underline-offset: 0.18em; background: var(--blue-wash); }
+del + ins { margin-inline-start: 0.2em; }
 .waiting { padding: 3rem; color: var(--quiet); }
 
 .ruling { padding-block-end: 1rem; border-block-end: 2px solid currentColor; }
-.ruling p:last-child { color: var(--ink); font-size: 0.9375rem; }
+.ruling .call + p { color: var(--ink); font-size: 0.9375rem; }
 .call { font-size: 1.625rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
 .notes li { border-block-end: 1px solid var(--rule); padding-block: 0.3rem; }
 .notes li > button:first-child { display: grid; gap: 0.1rem; inline-size: 100%; padding: 0.55rem 0.5rem; border-radius: 6px; }
@@ -88,7 +89,7 @@ ins { color: var(--blue); text-decoration: underline 1.5px; text-underline-offse
 .severity.high { color: var(--amber); }
 .why { font-size: 0.875rem; color: var(--quiet); line-height: 1.42; }
 .link { color: var(--blue); text-decoration: underline; text-underline-offset: 0.2em; font-size: 0.875rem; font-weight: 600; padding: 0.35rem 0.5rem 0.6rem; }
-.primary { margin-block-start: 1.1rem; background: var(--ink); color: white; font-weight: 600; padding: 0.7rem 1.1rem; border-radius: 6px; }
+.primary { margin-block-start: 0.9rem; background: var(--ink); color: white; font-weight: 600; padding: 0.7rem 1.1rem; border-radius: 6px; }
 
 /* The attack. */
 .break-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem clamp(1.5rem, 5vw, 5rem); margin-block-start: clamp(3.5rem, 7vw, 6.5rem); }
@@ -121,7 +122,8 @@ blockquote { margin-block-start: 1.25rem; padding: 1rem 1.1rem; background: var(
 .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 2rem clamp(1.5rem, 5vw, 5rem); margin-block: 2rem; align-items: start; }
 .tables table { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; }
 .tables caption { text-align: start; font-weight: 600; font-size: 1.0625rem; padding-block-end: 0.6rem; }
-.tables :is(th, td) { text-align: end; padding: 0.55rem 0 0.55rem 0.75rem; border-block-end: 1px solid var(--rule); font-weight: 400; vertical-align: top; font-variant-numeric: tabular-nums; }
+.tables :is(th, td) { text-align: end; padding: 0.55rem 0 0.55rem 0.75rem; border-block-end: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
+.tables td { white-space: nowrap; }
 .tables :is(th, td):first-child { text-align: start; padding-inline-start: 0; }
 .tables thead th { color: var(--quiet); font-size: 0.8125rem; }
 .tables small { display: block; color: var(--quiet); font-size: 0.8125rem; }

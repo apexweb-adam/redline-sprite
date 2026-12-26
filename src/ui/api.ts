@@ -22,4 +22,4 @@ export const getStatus = () => call<Status>('status');
 export const getInbox = () => call<{ files: InboxFile[] }>('inbox');
 export const getReview = (id: string) => call<Review>(`review/${id}`);
 export const runOnServer = () => call<{ arms: ArmResult[] }>('redteam', 'POST');
-export const getSurface = () => call<{ bytes: number; scanned: { variables: number; processes: number; files: number } }>('surface', 'POST');
+export const getSurface = () => call<{ bytes: number; complete: boolean; scanned: { variables: number; processes: number; files: number } }>('surface', 'POST');

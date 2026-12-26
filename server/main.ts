@@ -11,7 +11,7 @@ if (env.BOX_ACCESS_TOKEN) {
   process.exit(1);
 }
 
-const onSprite = existsSync('/.fly') || existsSync('/.sprite');
+const onSprite = existsSync('/.fly');
 const isPublic = env.REDLINE_PUBLIC === '1';
 const connector = await discover('box', fetch, env.SPRITES_CONNECTOR_URL);
 const { BOX_INBOX_FOLDER: inbox, BOX_REVIEWED_FOLDER: reviewed } = env;
@@ -20,7 +20,7 @@ const agent = connector.state === 'connected' && inbox && reviewed && !isPublic
   : null;
 
 const port = Number(env.PORT ?? 8080);
-// Loopback by default. sprite/service.json sets 0.0.0.0, which the Sprite proxy needs.
+// Loopback by default. scripts/deploy-sprite.sh sets 0.0.0.0, which the Sprite proxy needs.
 const host = env.HOST ?? '127.0.0.1';
 createApp({ dist: fileURLToPath(new URL('../dist', import.meta.url)), connector, agent, isPublic, onSprite })
   .listen(port, host, () => console.log(`RedlineSprite on http://${host}:${port}, Box connector: ${connector.state}${connector.state === 'connected' ? '' : ` (${connector.help})`}`));
