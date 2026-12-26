@@ -68,7 +68,7 @@ export function App() {
         <section className="intro">
           <h1>It marks up your contracts. It never holds your Box key.</h1>
           <p>
-            RedlineSprite lives on a Fly.io Sprite and reads your Box folder through a Sprites connector.
+            RedlineSprite is built for a Fly.io Sprite and reads your Box folder through a Sprites connector.
             The key stays outside the machine, so a contract that tricks the agent finds nothing to steal.
           </p>
         </section>

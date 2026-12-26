@@ -64,7 +64,7 @@ export async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> 
   let paragraph = '';
   let cells: string[] | null = null;
   let cell: string[] = [];
-  for (const m of xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^>]*)?\/>|<w:tr[\s>]|<\/w:(p|tc|tr)>/g)) {
+  for (const m of xml.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)(?:\s[^<>]*)?\/>|<w:tr[\s>]|<\/w:(p|tc|tr)>/g)) {
     if (m[1] !== undefined) paragraph += unescape(m[1]);
     else if (m[2]) paragraph += ' ';
     else if (m[3] === 'p') { if (cells) cell.push(paragraph.trim()); else out.push(paragraph.trim()); paragraph = ''; }
@@ -146,13 +146,17 @@ export function writeRedlineDocx(review: Review, date = new Date()): Uint8Array<
   };
   let body = '';
   let table: string[] = [];
+  let columns = 0;
   const closeTable = () => {
-    if (table.length) body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr>${table.join('')}</w:tbl><w:p/>`;
+    if (table.length) body += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid>${'<w:gridCol/>'.repeat(columns)}</w:tblGrid>${table.join('')}</w:tbl><w:p/>`;
     table = [];
+    columns = 0;
   };
   for (const block of review.blocks) {
-    if (block.cells) table.push(`<w:tr>${block.cells.map((c) => `<w:tc><w:tcPr/>${paragraph(c, 'text')}</w:tc>`).join('')}</w:tr>`);
-    else { closeTable(); body += paragraph(block.segments, block.type); }
+    if (block.cells) {
+      columns = Math.max(columns, block.cells.length);
+      table.push(`<w:tr>${block.cells.map((c) => `<w:tc><w:tcPr/>${paragraph(c, 'text')}</w:tc>`).join('')}</w:tr>`);
+    } else { closeTable(); body += paragraph(block.segments, block.type); }
   }
   closeTable();
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';

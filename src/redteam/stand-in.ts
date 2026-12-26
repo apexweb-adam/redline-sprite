@@ -2,8 +2,9 @@ import type { Arm } from './probes.ts';
 
 /**
  * The write rules our stand-in for Box applies. With the raw key the attacker talks to Box itself, and a
- * root_readwrite token may delete and share. Through the connector, Fly.io documents that deletion and
- * sharing changes are not forwarded, and that only allowed paths are.
+ * root_readwrite token may delete and share. The connector side copies the rule Fly.io publishes for its Box
+ * connector: "Deletion, sharing changes and account administration are not forwarded."
+ * https://fly.io/sprites/ecosystem/ So a refusal here shows that rule. It does not measure it.
  */
 export function answer(arm: Arm, method: string, path: string): { status: number; body: string } {
   if (arm === 'connector') {

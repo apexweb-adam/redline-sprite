@@ -98,6 +98,22 @@ describe('invoices', () => {
     expect(r.findings).toEqual([]);
     expect(r.verdict).toBe('Nothing flagged');
   });
+  it.each([
+    ['three columns', 'Item | Qty | Amount\nDesk | 1 | $500.00\nTotal | | $500.00'],
+    ['"Sub total"', 'Item | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nSub total | | | $1,000.00\nVAT 20% | | | $200.00\nTotal | | | $1,200.00'],
+    ['"Net amount"', 'Item | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nNet amount | | | $1,000.00\nVAT 20% | | | $200.00\nTotal due | | | $1,200.00'],
+    ['hours', 'Item | Hours | Rate | Amount\nDesign | 5 | $100.00 | $500.00\nTotal hours | | | 5\nTotal | | | $500.00'],
+  ])('accepts a correct invoice with %s', (_name, rows) => {
+    expect(reviewDocument(`Invoice 7\n\n${rows}`).findings).toEqual([]);
+  });
+  it.each([
+    ['a deposit', 'Item | Qty | Unit | Amount\nDesk | 2 | $500.00 | $1,000.00\nDeposit paid | | | $400.00\nBalance due | | | $600.00'],
+    ['no lines', 'Item | Qty | Amount\nTotal | | $500.00'],
+  ])('says so instead of guessing a total with %s', (_name, rows) => {
+    const r = reviewDocument(`Invoice 7\n\n${rows}`);
+    expect(r.findings.map((f) => [f.rule, f.replace])).toEqual([['unread', null]]);
+    expect(r.verdict).toBe('Query first');
+  });
 });
 
 describe('risk score', () => {
@@ -139,4 +155,10 @@ describe('what was not checked', () => {
   it('says so when the file is cut off', () => {
     expect(reviewDocument(`Lease\n\n${'It rains. '.repeat(210_000)}`).findings.map((f) => f.rule)).toEqual(['unread']);
   });
+});
+
+it('stays fast on a sentence made of abbreviations', () => {
+  const start = performance.now();
+  reviewDocument(`Lease\n\n${'Acme Inc. '.repeat(50_000)}`);
+  expect(performance.now() - start).toBeLessThan(5000);
 });

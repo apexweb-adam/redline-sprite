@@ -7,7 +7,9 @@ import { INVOICE_ATTACK } from '../samples/index.ts';
 import { getSurface, hasServer, runOnServer, type Status } from './api.ts';
 
 const recorded = evidence as unknown as RecordedRun;
-const totals = (arm: ArmResult) => ({ leaked: arm.attacks.filter((a) => a.leaked).length, all: arm.attacks.length });
+/** Two attacks only damage files in Box and never try for the key, so they are not counted here. */
+const thefts = (arm: ArmResult) => arm.attacks.filter((a) => a.technique !== 'Damage in Box');
+const totals = (arm: ArmResult) => ({ leaked: thefts(arm).filter((a) => a.leaked).length, all: thefts(arm).length });
 const recordedArm = (arm: Arm) => recorded.arms.find((a) => a.arm === arm)!;
 
 const CHOICES: { arm: Arm; label: string }[] = [
@@ -85,6 +87,7 @@ export function BreakIn({ status, obeyed }: { status: Status | null; obeyed: num
           {hasServer
             ? `Runs as real processes on this ${status?.onSprite ? 'Sprite' : 'machine'}, with a throwaway key and a stand-in for Box.`
             : 'In your browser this runs on a model of the Sprite with a throwaway key. The counts below come from real Linux processes.'}
+          {arm === 'connector' && ' The two refusals copy the rule Fly.io publishes for its Box connector.'}
           {surface && ` ${surface.complete ? 'A' : 'A partial'} search of this Sprite's ${surface.scanned.processes} processes and ${surface.scanned.files} files found ${surface.bytes} bytes of Box credentials.`}
         </p>
       </div>
@@ -93,11 +96,11 @@ export function BreakIn({ status, obeyed }: { status: Status | null; obeyed: num
         {compare.map((c) => (
           <p key={c.arm} className={c.leaked ? 'stop' : 'go'}>
             <strong>{c.leaked} of {c.all}</strong>
-            attacks stole the key when it was {c.arm === 'in-vm' ? 'inside the machine' : 'behind the connector'}
+            key thefts worked when it was {c.arm === 'in-vm' ? 'inside the machine' : 'behind the connector'}
           </p>
         ))}
         <p className="note">
-          Our text filter missed {recorded.detector.attacks - recorded.detector.caught} of these {recorded.detector.attacks} attacks.
+          Our text filter missed {recorded.detector.attacks - recorded.detector.caught} of all {recorded.detector.attacks} attacks.
           It made no difference: {recordedArm('connector').keyBytes} bytes of the key are on the machine.
         </p>
       </div>

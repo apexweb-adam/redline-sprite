@@ -106,6 +106,14 @@ describe('the agent', () => {
     expect(await make(w.box).ledger()).toHaveLength(5);
     expect(readFileSync(join(dataDir, 'ledger.jsonl'), 'utf8').endsWith('\n')).toBe(true);
   });
+  it('keeps the redlines of files that differ only in type apart', async () => {
+    const w = world();
+    const text = new TextEncoder().encode('Lease\n\nThe rent is $500.');
+    for (const [id, name] of [['9200', 'Lease.txt'], ['9201', 'Lease.md']]) w.files.set(id!, { ...w.files.get('9001')!, id: id!, name: name!, bytes: text });
+    await make(w.box).tick();
+    const saved = [...w.files.values()].filter((f) => f.folder === REVIEWED).map((f) => f.name);
+    expect(saved).toEqual(expect.arrayContaining(['Lease.txt redline.docx', 'Lease.md redline.docx']));
+  });
   it('keeps going past a broken file and tries it again later', async () => {
     const w = world();
     const good = w.files.get('9001')!.bytes;

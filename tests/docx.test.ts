@@ -28,6 +28,14 @@ function compressed(xml: string): Uint8Array<ArrayBuffer> {
 }
 
 describe('Word files', () => {
+  it('stays fast on tags that never close', async () => {
+    const start = performance.now();
+    await readDocx(compressed('<w:t '.repeat(1_000_000)));
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+  it('gives every table its column grid', () => {
+    expect(raw(writeRedlineDocx(reviewDocument(SAMPLES[2]!.text)))).toContain(`<w:tblGrid>${'<w:gridCol/>'.repeat(4)}</w:tblGrid><w:tr>`);
+  });
   it('reads terms hidden in a footnote', async () => {
     const p = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
     const file = zip([['word/document.xml', p('Subscription Agreement')], ['word/footnotes.xml', p('The Term will automatically renew each year.')]]);

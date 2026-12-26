@@ -18,7 +18,10 @@ export interface InvoiceResult { findings: Finding[]; billed: number | null; pay
 export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult {
   const findings: Finding[] = [];
   const seen = new Set<string>();
-  let printed = 0;
+  let lines = 0;
+  /** A row whose effect on the total is unclear, such as a deposit. Then no sum is judged. */
+  let unclear = false;
+  let skipped = false;
   let correct = 0;
   let correctTax = 0;
   let billed: number | null = null;
@@ -35,7 +38,16 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     const add = (rule: string, severity: Finding['severity'], title: string, why: string, replace: string | null) =>
       findings.push({ rule, severity, title, why, block: i, quote: block.text, replace });
 
-    if (/^sub-?total/i.test(label)) {
+    if (/^(?:total )?(?:hours|qty|quantity|units|items)\b/i.test(label)) return;
+    if (/\b(?:paid|payments?|deposit|prepaid|retainer|credit)\b/i.test(label) && last > 0) { unclear = true; return; }
+    const isTotal = /^(?:grand )?total|^(?:amount|balance) due|^sub[\s-]?total|^net (?:amount|total)|\b(?:tax|vat|gst)\b/i.test(label);
+    if (isTotal && (unclear || !lines)) {
+      if (!skipped) add('unread', 'medium', 'Not checked', 'The rows above this one are not clear enough to add up. Check the total yourself.', null);
+      skipped = true;
+      return;
+    }
+
+    if (/^sub[\s-]?total|^net (?:amount|total)/i.test(label)) {
       if (last !== correct) add('subtotal', 'medium', 'Subtotal is wrong', `The lines you owe add up to ${money(correct)}.`, swapLast(block.text, money(correct)));
     } else if (/\b(?:tax|vat|gst)\b/i.test(label)) {
       const rate = /(\d+(?:\.\d+)?)\s*%/.exec(label);
@@ -50,10 +62,11 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
         add('total', 'high', `${last > payable ? 'Overbilled' : 'Underbilled'} by ${money(Math.abs(last - payable))}`,
           `The corrected total is ${money(payable)}.`, swapLast(block.text, money(payable)));
       }
-    } else if (cells.length >= 4) {
-      const quantity = Number(cells.at(-3)!.replaceAll(',', ''));
-      const unit = cents(cells.at(-2)!);
-      printed += last;
+    } else {
+      const priced = cells.length >= 4;
+      const quantity = priced ? Number(cells.at(-3)!.replaceAll(',', '')) : NaN;
+      const unit = priced ? cents(cells.at(-2)!) : null;
+      lines++;
       const key = cells.map((c) => c.toLowerCase()).join('|');
       if (seen.has(key)) {
         add('duplicate-line', 'high', 'Charged twice', `An identical line for ${money(last)} appears above.`, '');
@@ -81,5 +94,5 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
       });
     });
   }
-  return { findings, billed, payable: printed ? payable : null };
+  return { findings, billed, payable };
 }

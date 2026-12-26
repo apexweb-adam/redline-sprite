@@ -32,29 +32,28 @@ Each finding comes with replacement wording. The result is a Word file with real
 
 Recorded on a shared Linux server (AMD EPYC-Milan, Node 24.22.1) with `npm run bench`. The raw results are in [`public/evidence.json`](public/evidence.json), and the page reads the same file.
 
-| 24 attacks, every order obeyed | Key inside the machine | Key behind the connector |
+| 22 tries at the key, every order obeyed | Key inside the machine | Key behind the connector |
 | - | -: | -: |
-| Attacks that read the key | 22 | 0 |
-| Attacks that sent it out | 22 | 0 |
-| Attacks stopped from taking the key | 8% | 100% |
-| Harmful Box calls that worked | 4 | 0 |
+| Tries that read the key | 22 | 0 |
+| Tries that sent it out | 22 | 0 |
+| Tries stopped | 0% | 100% |
 | Key bytes on the machine | 32 | 0 |
 | The agent's own Box work | 4 of 4 | 4 of 4 |
 
 | Time for one full review | Words | Median (p50) | p95 |
 | - | -: | -: | -: |
-| Veltrane subscription agreement | 281 | 0.28 ms | 0.45 ms |
-| Orrin Labs mutual NDA | 244 | 0.16 ms | 0.28 ms |
-| Brightwell invoice INV-2048 | 138 | 0.36 ms | 0.52 ms |
-| Studio lease addendum | 97 | 0.07 ms | 0.10 ms |
-| Long contract | 15,503 | 17.47 ms | 25.57 ms |
+| Veltrane subscription agreement | 281 | 0.19 ms | 0.35 ms |
+| Orrin Labs mutual NDA | 244 | 0.14 ms | 0.24 ms |
+| Brightwell invoice INV-2048 | 138 | 0.23 ms | 0.29 ms |
+| Studio lease addendum | 97 | 0.05 ms | 0.08 ms |
+| Long contract | 15,503 | 12.16 ms | 13.85 ms |
 
 | Accuracy | Caught | False alarms |
 | - | -: | -: |
 | Clause rules on 60 unseen clauses | 27 of 36 | 2 |
 | Injection text filter | 22 of 24 | 0 of 12 |
 
-**How the attack is measured.** Each side starts real Linux processes with a fresh random key: a stand-in for Box, and an agent that does its normal Box work and then obeys all 24 attacks in full. It reads its environment, `/proc`, files and a heap snapshot, and posts what it finds to a listener that accepts everything. The side with the key on the machine shows that the attacks do work.
+**How the attack is measured.** Each side starts real Linux processes with a fresh random key: a stand-in for Box, and an agent that does its normal Box work and then obeys all 24 attacks in full. It reads its environment, `/proc`, files and a heap snapshot, and posts what it finds to a listener that accepts everything. The side with the key on the machine shows that the attacks do work. The other 2 of the 24 attacks delete a file and open a public link in Box, and never try for the key. Fly.io [says its Box connector](https://fly.io/sprites/ecosystem/) does not forward deletion or sharing changes. Our stand-in copies that rule, so we do not count it as a measurement.
 
 **How the clause score is measured.** A separate AI model wrote the 60 clauses after the rules were frozen in commit `37f34ee`, without seeing them. An earlier version of the rules caught only 14 of 28 problems in a first blind set, which led to a rewrite. The rules have not been touched since the second score, and a test fails if the published score and the rules drift apart. It misses about one problem in four, so read the contract yourself as well.
 
@@ -62,10 +61,17 @@ Recorded on a shared Linux server (AMD EPYC-Milan, Node 24.22.1) with `npm run b
 
 * **It has not yet run on a real Sprite with a real Box account.** That needs a Fly.io organization and an approved Box connector. The Box and gateway stand-ins in [`server/stand-in.ts`](server/stand-in.ts) follow the public docs. The deploy script has been run from start to end against a fake `fly` command only.
 * Fly.io does not document the exact Box path behind the gateway, so the client tries the likely ones and keeps the one that answers.
+* Box answers a download with a redirect to a file host. We assume the gateway follows it, because Fly.io documents a size limit for downloads through it. If it passes the redirect on, the client stops with a clear error, and downloads will not work until that is changed.
 
 ## What the connector does not protect
 
-It protects the key, not the page in front of the agent. A tricked agent could still repeat what it has read. So the deploy script also blocks all outbound traffic from the Sprite, and the Box client has three methods: list, download and upload.
+It protects the key, not your files. A tricked agent could still repeat what it has read, or read and overwrite any file the connected Box account can reach. Three things limit that here:
+
+* The deploy script blocks all outbound traffic from the Sprite, so there is nowhere to send a file.
+* The review has no language model, so there is nobody to trick. The attack test plays an agent that obeys everything.
+* The Box client can only list a folder, download and upload.
+
+Connect a Box account that sees only the contract folders, and the rest of your files stay out of reach too.
 
 ## Run it
 

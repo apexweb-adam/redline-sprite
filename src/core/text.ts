@@ -46,9 +46,9 @@ export function sentences(text: string): string[] {
   let start = 0;
   for (const match of text.matchAll(/[.!?]["')\u201d]?\s+(?=["'(\u201c]?[A-Z0-9])/g)) {
     const end = match.index + match[0].trimEnd().length;
-    const candidate = text.slice(start, end);
-    if (ABBREVIATION.test(candidate)) continue;
-    out.push(candidate);
+    // Only the last few characters matter. Testing the whole sentence each time is slow on hostile text.
+    if (ABBREVIATION.test(text.slice(Math.max(start, end - 16), end))) continue;
+    out.push(text.slice(start, end));
     start = match.index + match[0].length;
   }
   if (start < text.length) out.push(text.slice(start));

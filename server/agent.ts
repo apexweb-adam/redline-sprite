@@ -10,7 +10,8 @@ export type LedgerEntry = { at: string; fileId: string; sha1: string; name: stri
   | { state: 'skipped'; reason: string }
 );
 
-const redlineName = (name: string) => `${name.replace(/\.\w+$/, '')} redline.docx`;
+/** Keeps .txt and .md in the name, so "Lease.md" and "Lease.docx" never overwrite each other. */
+const redlineName = (name: string) => `${name.replace(/\.docx$/i, '')} redline.docx`;
 
 /** Watches one Box folder, reviews each new file once and saves the redline to another folder. */
 export class Agent {

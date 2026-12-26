@@ -2,6 +2,8 @@
  * Stand-ins for Box and for the Sprites gateway, used by the tests and the red-team run. They run in
  * their own process, which receives the key on stdin, so the agent process never has it.
  * They follow the public docs. They are not Fly.io or Box code.
+ * One guess: Box itself answers a download with a 302 to a file host. We assume the gateway follows it,
+ * because Fly.io documents a size limit for downloads through it. The client refuses a redirect either way.
  */
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
