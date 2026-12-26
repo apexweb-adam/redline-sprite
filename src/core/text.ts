@@ -1,14 +1,14 @@
-import { cents } from './money.ts';
 import type { Block } from './types.ts';
 
 export const MAX_TEXT = 2_000_000;
 
 const HEADING = /^(?:\d+(?:\.\d+)*[.)]?\s+)?[A-Z][^.!?|]{1,80}$/;
 
-/** Two cells make a row only when the second is an amount. One bar in a sentence is not a table. */
+/** Two cells make a row only when both are short. One bar in a paragraph is not a table. */
 const isRow = (line: string) => {
   const bar = line.indexOf('|');
-  return bar >= 0 && (line.includes('|', bar + 1) || cents(line.slice(bar + 1)) !== null);
+  return bar >= 0 && (line.includes('|', bar + 1)
+    || (line.length <= 160 && !!line.slice(0, bar).trim() && !!line.slice(bar + 1).trim()));
 };
 
 /** Splits plain text into a title, headings, paragraphs and table rows. */
@@ -34,7 +34,7 @@ export function parseBlocks(source: string): Block[] {
 
   let under = '';
   return lines.map((line, i): Block => {
-    if (i === 0 && line.length < 140 && !isRow(line)) return { type: 'title', text: line, under: '' };
+    if (i === 0 && line.length < 140 && line.split('|').length < 3) return { type: 'title', text: line, under: '' };
     if (isRow(line)) return { type: 'row', text: line, under };
     if (HEADING.test(line) && !line.includes(':')) {
       under = line;

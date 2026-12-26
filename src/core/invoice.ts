@@ -11,6 +11,7 @@ const words = (list: string) => new Set(list.split(' '));
 const TAX = /\b(?:tax|vat|gst|hst|pst|qst)\b/i;
 const TAX_WORDS = words('tax vat gst hst pst qst sales state local city county federal estimated total plus add and at of on the rate output standard reduced subtotal net usd eur gbp cad aud nzd uk us');
 const TOTAL_WORDS = words('total grand invoice gross final order overall amount balance sum due payable owed owing to pay now price charges for this inc incl including includes inclusive with after and plus all taxes tax vat gst hst pst qst sales discount shipping usd eur gbp cad aud nzd chf in');
+const SUBTOTAL_WORDS = new Set([...TOTAL_WORDS, ...words('sub subtotal net pre taxable value of before excl excluding exclusive ex without')]);
 const known = (label: string, list: Set<string>) => (label.toLowerCase().match(/[a-z]+/g) ?? []).every((w) => list.has(w));
 
 /** What a row without a quantity and price means, from its label. */
@@ -19,7 +20,7 @@ function rowType(label: string): Row {
   if (/^total (?:hours|qty|quantity|units|items)\b|^(?:hours|qty|quantity|units|items)$/i.test(label)) return 'info';
   // Tax that is already inside the prices is a note, not a charge.
   if (tax && /^(?:incl|of which|thereof)|\bincluded\b/i.test(label)) return 'info';
-  if (/^(?:sub[\s-]?total|total net|net(?: (?:amount|total|price|value|sum))?(?! \w)|(?:taxable|pre-?tax) (?:amount|total))\b/i.test(label)) return 'subtotal';
+  if (/^(?:sub[\s-]?total|total net|net(?: (?:amount|total|price|value|sum))?(?! \w)|(?:taxable|pre-?tax) (?:amount|total))\b/i.test(label)) return known(label, SUBTOTAL_WORDS) ? 'subtotal' : 'section';
   if (/\bsub[\s-]?total\b/i.test(label)) return 'section';
   if (/^total (?:paid|payments?|credits?|savings?|discounts?)\b/i.test(label)) return 'payment';
   if (/^(?:(?:grand|invoice|gross|final|order|overall) )?total\b|^(?:net )?(?:amount|balance|sum) (?:due|payable|owed|owing|to pay)\b|^(?:total|net|gross) (?:due|payable)\b|^gross(?: amount)?$/i.test(label)) {
@@ -34,14 +35,12 @@ function rowType(label: string): Row {
   return /\b(?:paid|prepaid|deposit|payments? received|credit(?! card)|retainer (?:applied|used))\b/i.test(label) ? 'payment' : 'line';
 }
 
-/** The first cell that names a sum, wherever the row puts it. */
-function meaning(cells: string[]): Row {
-  for (const cell of cells.slice(0, -1)) {
-    const type = /[a-z]/i.test(cell) ? rowType(cell) : 'line';
-    if (type !== 'line') return type;
-  }
-  return 'line';
-}
+/** The first cell with words in it. Sums often stand on the right, below an empty first column. */
+const labelOf = (cells: string[]) => cells.slice(0, -1).find(Boolean) ?? '';
+
+/** A fact about the invoice, such as its number, and not something to pay for. */
+const FACT = /^(?:(?:our|your|tax|vat|gst|due|issue|delivery|payment|billing|purchase|sales) )?(?:invoice|order|p\.?\s?o\.?|customer|client|account|bank|iban|bic|swift|sort code|routing|reference|ref|date|due|terms|page|phone|tel|fax|vat|tax|gst|abn|ein|reg|registration|project|contract|quote|period|id)\.?\s*(?:#|no\.?|number|num|id|code|date|ref|reference|period|due|terms)?\s*:?$/i;
+const DATE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/;
 
 interface Columns { count: number; amounts: boolean; about: boolean; quantity: number; unit: number; adjusted: boolean }
 
@@ -100,6 +99,10 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
   let currency = '$';
   let lastRow = -1;
   let columns: Columns | null = null;
+  /** Amounts of rows left out of the sum. If one of them explains a difference, nobody is accused. */
+  const leftOut: number[] = [];
+  /** Totals printed above the items. */
+  const claimed: number[] = [];
 
   /** Points at the amount, the last cell of the row. */
   const add = (block: number, rule: string, severity: Finding['severity'], title: string, why: string, value: string) => {
@@ -116,6 +119,8 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     skipped = true;
   };
 
+  const explained = (gap: number) => gap !== 0 && (leftOut.includes(Math.abs(gap)) || leftOut.reduce((a, b) => a + b, 0) === Math.abs(gap));
+
   blocks.forEach((block, i) => {
     if (block.type !== 'row') return;
     if (lastRow !== i - 1) columns = null;
@@ -127,10 +132,13 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     const last = cents(amount);
     if (columns && !columns.amounts && !(last !== null && currencyOf(amount) && !columns.about)) return;
     if (last === null) {
-      // An amount in a form we cannot read must not be ignored.
-      if (/\d/.test(amount)) unclear = true;
+      // An amount in a form we cannot read must not be ignored. A fact or a date is not an amount.
+      const fact = !columns?.amounts && !/[$\u20ac\u00a3]/.test(amount) && (FACT.test(labelOf(cells)) || DATE.test(amount) || /^(?!(?:usd|eur|gbp)\b)[a-z]/i.test(amount));
+      if (/\d/.test(amount) && !fact) unclear = true;
       return;
     }
+    const bare = /^\d+$/.test(amount);
+    if (!columns?.amounts && bare && FACT.test(labelOf(cells))) return;
     currency = currencyOf(amount) ?? currency;
     const show = (value: number) => money(value, currency);
 
@@ -139,9 +147,13 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
     const quantity = named ? cells[fits.quantity]! : cells.length >= 4 ? cells.at(-3)! : '';
     const unit = named ? cells[fits.unit]! : cells.length >= 4 ? cells.at(-2)! : '';
     const numeric = NUMBER.test(quantity) && cents(unit.replace(PER, '')) !== null;
-    const type = numeric && !cells.some((c) => /^(?:grand )?total$/i.test(c)) ? 'line' : meaning(cells);
+    const type = numeric && !cells.some((c) => /^(?:grand )?total$/i.test(c)) ? 'line' : rowType(labelOf(cells));
 
-    if (type === 'info') return;
+    if (type === 'info') {
+      leftOut.push(last);
+      return;
+    }
+    if (type === 'total' && !lines) { claimed.push(last); return; }
     if (type === 'payment' || (type === 'unclear' && last > 0)) { unclear = true; return; }
     if (type === 'line' || type === 'unclear') {
       lines++;
@@ -154,17 +166,21 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
       let due = type === 'line' && (!fits || named || numeric) ? product(quantity, unit, last) : null;
       // A discount or tax between price and amount, or unnamed columns, can explain a difference.
       const extra = fits ? fits.adjusted || !named : cells.length > 4 && cells.slice(1, -3).some((c) => cents(c) !== null);
+      // A lone number without a heading or a currency could be anything.
+      if (due === null && bare && !columns?.amounts) unclear = true;
       if (due === undefined || fits?.adjusted || (extra && due !== null && due !== last)) { unclear = true; due = null; }
       correct += due ?? last;
       section += due ?? last;
       if (due !== null && due !== last) add(i, 'line-math', 'high', 'Line does not add up', `${quantity} at ${unit} is ${show(due)}, not ${show(last)}.`, show(due));
       return;
     }
-    if (unclear || !lines) return notChecked(i);
+    if (unclear || !lines) { unclear = true; return notChecked(i); }
     if (type === 'section') {
+      leftOut.push(last);
       if (last !== section) { unclear = true; notChecked(i); }
       section = 0;
     } else if (type === 'subtotal') {
+      if (explained(last - correct)) { unclear = true; return notChecked(i); }
       if (last !== correct) add(i, 'subtotal', 'medium', 'Subtotal is wrong', `The lines you owe add up to ${show(correct)}.`, show(correct));
     } else if (type === 'tax') {
       const rate = /(\d+(?:\.\d+)?)\s*%/.exec(block.text);
@@ -174,6 +190,7 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
       correctTax += wrong ? due : last;
       if (wrong) add(i, 'tax', 'medium', 'Tax is wrong', `${rate![1]}% of ${show(correct)} is ${show(due)}.`, show(due));
     } else {
+      if (explained(last - correct - correctTax)) { unclear = true; return notChecked(i); }
       billed = last;
       payable = correct + correctTax;
       if (last !== payable) {
@@ -181,7 +198,7 @@ export function auditInvoice(blocks: Block[], vendors: Vendor[]): InvoiceResult 
       }
     }
   });
-  if (billed === null && blocks.length) notChecked(lastRow < 0 ? blocks.length - 1 : lastRow);
+  if ((billed === null || claimed.some((c) => c !== billed)) && blocks.length) notChecked(lastRow < 0 ? blocks.length - 1 : lastRow);
 
   const body = blocks.map((b) => b.text).join('\n').toLowerCase();
   const vendor = vendors.find((v) => body.includes(v.name.toLowerCase()));

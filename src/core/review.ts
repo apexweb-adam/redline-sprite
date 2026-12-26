@@ -92,6 +92,17 @@ function rewriteBlock(text: string, findings: Finding[]): string {
   return parts.join('').trim();
 }
 
+/** The cells of a row. A bar inside a struck passage does not start a new one. */
+function cellsOf(text: string, visible: string): string[] {
+  if (!visible.trim()) return splitRow(text);
+  let at = 0;
+  return visible.split('|').map((cell) => {
+    const start = at;
+    at += cell.length + 1;
+    return text.slice(start, start + cell.length).trim();
+  });
+}
+
 export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
   const text = source.replace(/\r\n?/g, '\n');
   const blocks = parseBlocks(text.slice(0, MAX_TEXT));
@@ -122,7 +133,7 @@ export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
       const after = rewriteBlock(block.text, byBlock.get(i) ?? []);
       if (block.type !== 'row') return { ...block, segments: diffWords(block.text, after) };
       const next = after ? splitRow(after) : [];
-      const cells = splitRow(block.text).map((cell, c) => diffWords(cell, next[c] ?? ''));
+      const cells = cellsOf(block.text, visible[i]!.text).map((cell, c) => diffWords(cell, next[c] ?? ''));
       return { ...block, segments: diffWords(block.text, after), cells };
     }),
     findings,

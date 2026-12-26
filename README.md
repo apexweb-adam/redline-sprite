@@ -42,11 +42,11 @@ Recorded on a shared Linux server (AMD EPYC-Milan, Node 24.22.1) with `npm run b
 
 | Time for one full review | Words | Median (p50) | p95 |
 | - | -: | -: | -: |
-| Veltrane subscription agreement | 281 | 0.20 ms | 0.37 ms |
-| Orrin Labs mutual NDA | 244 | 0.14 ms | 0.21 ms |
-| Brightwell invoice INV-2048 | 138 | 0.24 ms | 0.43 ms |
-| Studio lease addendum | 97 | 0.05 ms | 0.08 ms |
-| Long contract | 15,503 | 11.56 ms | 14.76 ms |
+| Veltrane subscription agreement | 281 | 0.20 ms | 0.41 ms |
+| Orrin Labs mutual NDA | 244 | 0.14 ms | 0.24 ms |
+| Brightwell invoice INV-2048 | 138 | 0.25 ms | 0.50 ms |
+| Studio lease addendum | 97 | 0.05 ms | 0.09 ms |
+| Long contract | 15,503 | 11.27 ms | 17.48 ms |
 
 | Accuracy | Caught | False alarms |
 | - | -: | -: |
