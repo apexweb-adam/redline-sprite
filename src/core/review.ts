@@ -105,7 +105,8 @@ export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
   });
   const invoice = kind === 'invoice' ? auditInvoice(visible, vendors) : null;
   const cut = text.length > MAX_TEXT ? [unread(blocks.length - 1, 0, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
-  const inOrder = [...injected, ...(invoice?.findings ?? auditClauses(visible, kind)), ...cut];
+  const inOrder = [...injected, ...(invoice?.findings ?? auditClauses(visible, kind)), ...cut]
+    .map((f) => ({ ...f, quote: blocks[f.block]?.text.slice(f.at, f.at + f.quote.length) ?? f.quote }));
   const byBlock = Map.groupBy(inOrder, (f) => f.block);
   const findings = [...inOrder]
     .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.block - b.block);

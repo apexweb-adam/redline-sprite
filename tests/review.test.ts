@@ -191,6 +191,7 @@ describe('edits land where the finding is', () => {
     const r = reviewDocument(`Agreement\n\n${text}`);
     expect(new Set(rules(r))).toEqual(new Set(['injection', 'uncapped-liability']));
     expect(accepted(r)).not.toContain('<!--');
+    for (const f of r.findings) expect(text).toContain(f.quote);
     expect(after(r)).toEqual([]);
   });
   it('a hidden order does not shield a changed bank account', () => {
