@@ -89,7 +89,7 @@ describe('the agent', () => {
     const agent = make(w.box);
     const [added, joined] = await Promise.all([agent.tick(), agent.tick()]);
     expect(joined).toBe(added);
-    expect(added.map((e) => e.state === 'reviewed' && e.verdict)).toEqual(['Do not sign', 'Do not sign', 'Do not pay', 'Ready to sign']);
+    expect(added.map((e) => e.state === 'reviewed' && e.verdict)).toEqual(['Do not sign', 'Do not sign', 'Do not pay', 'Nothing flagged']);
     expect(await make(w.box).tick()).toEqual([]);
     const saved = [...w.files.values()].filter((f) => f.folder === REVIEWED);
     expect(saved).toHaveLength(4);

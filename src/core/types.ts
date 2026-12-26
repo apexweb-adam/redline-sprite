@@ -33,7 +33,7 @@ export interface Review {
   blocks: ReviewedBlock[];
   findings: Finding[];
   score: number;
-  verdict: 'Do not sign' | 'Negotiate first' | 'Ready to sign' | 'Do not pay' | 'Query first' | 'Ready to pay';
+  verdict: 'Do not sign' | 'Negotiate first' | 'Do not pay' | 'Query first' | 'Nothing flagged';
   /** Invoices only, in cents. */
   billed?: number;
   payable?: number;

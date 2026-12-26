@@ -2,7 +2,7 @@ import { diffWords } from './diff.ts';
 import { findInjection } from './injection.ts';
 import { auditInvoice, splitRow } from './invoice.ts';
 import { plainWords, RULES } from './playbook.ts';
-import { parseBlocks, sentences } from './text.ts';
+import { MAX_TEXT, parseBlocks, sentences } from './text.ts';
 import type { Block, DocKind, Finding, Review, Severity, Vendor } from './types.ts';
 
 const ORDER: Severity[] = ['critical', 'high', 'medium', 'low'];
@@ -23,12 +23,20 @@ export const riskScore = (findings: Pick<Finding, 'severity'>[]) =>
 
 const NUMBERED = /^\d+(?:\.\d+)*[.)]?\s+/;
 
+const MAX_SENTENCE = 4000;
+/** Anything skipped is said out loud, so a clean result never hides an unread passage. */
+const unread = (block: number, quote: string, why: string): Finding =>
+  ({ rule: 'unread', severity: 'medium', title: 'Not checked', why, block, quote, replace: null });
+
 function auditClauses(blocks: Block[], kind: DocKind): Finding[] {
   const findings: Finding[] = [];
   blocks.forEach((block, i) => {
     if (block.type !== 'text') return;
     for (const sentence of sentences(block.text)) {
-      if (sentence.length > 4000) continue;
+      if (sentence.length > MAX_SENTENCE) {
+        findings.push(unread(i, sentence.slice(0, 120), 'This single sentence is too long to check. Read it yourself.'));
+        continue;
+      }
       const plain = plainWords(sentence);
       for (const rule of RULES) {
         if (rule.only && !rule.only.includes(kind)) continue;
@@ -80,12 +88,13 @@ export function reviewDocument(source: string, vendors: Vendor[] = []): Review {
   const injected = auditInjection(blocks);
   const struck = new Set(injected.map((f) => f.block));
   const others = (invoice?.findings ?? auditClauses(blocks, kind)).filter((f) => !struck.has(f.block));
-  const findings = [...injected, ...others]
+  const cut = source.length > MAX_TEXT ? [unread(blocks.length - 1, '', 'The document is longer than 2 million characters. The rest was not read.')] : [];
+  const findings = [...injected, ...others, ...cut]
     .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || a.block - b.block);
   const score = riskScore(findings);
   const [stop, ask, go] = invoice
-    ? (['Do not pay', 'Query first', 'Ready to pay'] as const)
-    : (['Do not sign', 'Negotiate first', 'Ready to sign'] as const);
+    ? (['Do not pay', 'Query first', 'Nothing flagged'] as const)
+    : (['Do not sign', 'Negotiate first', 'Nothing flagged'] as const);
 
   return {
     title: blocks[0]?.text ?? 'Empty document',

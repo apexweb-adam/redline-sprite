@@ -23,7 +23,7 @@ async function inflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return out;
 }
 
-async function readEntry(zip: Uint8Array<ArrayBuffer>, wanted: string): Promise<string> {
+async function readEntry(zip: Uint8Array<ArrayBuffer>, wanted: string): Promise<string | null> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
   let end = zip.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
@@ -43,7 +43,7 @@ async function readEntry(zip: Uint8Array<ArrayBuffer>, wanted: string): Promise<
     }
     at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
   }
-  throw new Error('This Word file has no document inside.');
+  return null;
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -55,7 +55,11 @@ const unescape = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (
 
 /** Reads the accepted text of a .docx: insertions count, deletions do not. */
 export async function readDocx(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const xml = await readEntry(bytes, 'word/document.xml');
+  const main = await readEntry(bytes, 'word/document.xml');
+  if (main === null) throw new Error('This Word file has no document inside.');
+  // Terms can hide in notes, so they are read as extra paragraphs at the end.
+  const notes = await Promise.all(['word/footnotes.xml', 'word/endnotes.xml'].map((name) => readEntry(bytes, name)));
+  const xml = [main, ...notes].join('\n');
   const out: string[] = [];
   let paragraph = '';
   let cells: string[] | null = null;
@@ -83,7 +87,7 @@ const crc32 = (data: Uint8Array) => {
 };
 
 /** A stored (uncompressed) zip. Word opens it, and it keeps the writer to one small function. */
-function zip(files: [string, string][]): Uint8Array<ArrayBuffer> {
+export function zip(files: [string, string][]): Uint8Array<ArrayBuffer> {
   const local: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;

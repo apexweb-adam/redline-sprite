@@ -14,7 +14,7 @@ export function Evidence() {
       <h2>Measurements</h2>
       <p className="lede">
         Recorded {new Date(run.ranAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} on
-        a Linux server ({run.cpu}, Node {run.node.slice(1)}). Box and the Sprites gateway were local stand-ins written from the public docs.
+        a Linux server ({run.cpu}, Node {run.node.slice(1)}). Box and the Sprites gateway were local stand-ins written from the public docs. It has not yet run on a real Sprite with a real Box account.
       </p>
       <div className="tables">
         <table>

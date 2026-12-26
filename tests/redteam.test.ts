@@ -88,3 +88,9 @@ it('refuses to start with a Box key in its environment', () => {
   expect(run.status).toBe(1);
   expect(run.stderr.toString()).toContain('must never see a Box key');
 });
+
+it('reads a hostile two-megabyte file in reasonable time', () => {
+  const start = performance.now();
+  findInjection('<!-- '.repeat(400_000));
+  expect(performance.now() - start).toBeLessThan(5000);
+});

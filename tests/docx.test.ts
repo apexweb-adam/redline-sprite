@@ -1,6 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { readDocument, readDocx, writePlainDocx, writeRedlineDocx } from '../src/core/docx.ts';
+import { readDocument, readDocx, writePlainDocx, writeRedlineDocx, zip } from '../src/core/docx.ts';
 import { reviewDocument } from '../src/core/review.ts';
 import { SAMPLES, VENDORS } from '../src/samples/index.ts';
 
@@ -28,6 +28,11 @@ function compressed(xml: string): Uint8Array<ArrayBuffer> {
 }
 
 describe('Word files', () => {
+  it('reads terms hidden in a footnote', async () => {
+    const p = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const file = zip([['word/document.xml', p('Subscription Agreement')], ['word/footnotes.xml', p('The Term will automatically renew each year.')]]);
+    expect(reviewDocument(await readDocx(file)).findings.map((f) => f.rule)).toEqual(['auto-renewal']);
+  });
   it.each(SAMPLES)('$id: a saved document reviews the same as its text', async (s) => {
     const direct = reviewDocument(s.text, VENDORS);
     const again = reviewDocument(await readDocx(writePlainDocx(direct)), VENDORS);

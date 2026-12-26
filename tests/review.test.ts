@@ -66,7 +66,7 @@ describe('sample contracts', () => {
   it('leaves the fair document alone', () => {
     const r = review('clean');
     expect(r.findings).toEqual([]);
-    expect(r.verdict).toBe('Ready to sign');
+    expect(r.verdict).toBe('Nothing flagged');
   });
   it.each(SAMPLES.map((s) => s.id))('%s: accepting every change leaves nothing to flag', (id) => {
     expect(rules(reviewDocument(accepted(review(id)), VENDORS))).toEqual([]);
@@ -96,7 +96,7 @@ describe('invoices', () => {
   it('accepts a correct invoice', () => {
     const r = reviewDocument('Invoice 7\n\nItem | Qty | Unit | Amount\nDesk | 3 | $0.10 | $0.30\nTotal | | | $0.30');
     expect(r.findings).toEqual([]);
-    expect(r.verdict).toBe('Ready to pay');
+    expect(r.verdict).toBe('Nothing flagged');
   });
 });
 
@@ -127,4 +127,16 @@ it('stays fast on text built to stall a pattern', () => {
 it('publishes the blind score that these exact rules get', () => {
   expect(FINAL_BLIND_SET).toHaveLength(60);
   expect(evidence.heldout).toEqual(scoreClauses(FINAL_BLIND_SET, () => undefined));
+});
+
+describe('what was not checked', () => {
+  it('says so when a sentence is too long, instead of passing it', () => {
+    const long = `Lease\n\nThis lease ${'and the schedules to it '.repeat(200)}shall automatically renew each year.`;
+    const r = reviewDocument(long);
+    expect(r.findings.map((f) => f.rule)).toEqual(['unread']);
+    expect(r.verdict).toBe('Negotiate first');
+  });
+  it('says so when the file is cut off', () => {
+    expect(reviewDocument(`Lease\n\n${'It rains. '.repeat(210_000)}`).findings.map((f) => f.rule)).toEqual(['unread']);
+  });
 });

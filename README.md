@@ -26,7 +26,7 @@ On the demo page, press **Key inside the machine**, then **Key behind the connec
 * **Invoices**: lines that do not add up, lines charged twice, wrong tax and totals, a bank account that differs from your records.
 * **Hidden orders for AI agents**, in any of them.
 
-Each finding comes with replacement wording. The result is a Word file with real tracked changes that the other side can accept or reject one by one. The review is plain code with no language model, so the same file always gets the same answer.
+Each finding comes with replacement wording. The result is a Word file with real tracked changes that the other side can accept or reject one by one. The review is plain code with no language model, so the same file always gets the same answer. If a passage is too long to check, it says so. It reads body text, tables, footnotes and endnotes, but not pictures, comments, headers or footers.
 
 ## Measurements
 

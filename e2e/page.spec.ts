@@ -29,7 +29,7 @@ test('opens on a marked-up contract with no click', async ({ page }) => {
 });
 
 test('each sample shows its own ruling', async ({ page }) => {
-  for (const [name, ruling] of [[/Orrin/, 'Do not sign'], [/Brightwell/, 'You owe $1,362.96'], [/lease/, 'Ready to sign']] as const) {
+  for (const [name, ruling] of [[/Orrin/, 'Do not sign'], [/Brightwell/, 'You owe $1,362.96'], [/lease/, 'Nothing flagged']] as const) {
     await page.getByRole('button', { name }).click();
     await expect(page.locator('.ruling')).toContainText(ruling);
   }

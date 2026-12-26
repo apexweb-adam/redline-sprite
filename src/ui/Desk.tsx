@@ -6,7 +6,7 @@ import type { Status } from './api.ts';
 
 export interface Item { id: string; name: string; from: string; review: Pick<Review, 'verdict' | 'score'> | null }
 
-const tone = (verdict: Review['verdict']) => (verdict.startsWith('Do not') ? 'stop' : verdict.startsWith('Ready') ? 'go' : 'ask');
+const tone = (verdict: Review['verdict']) => (verdict.startsWith('Do not') ? 'stop' : verdict.startsWith('Nothing') ? 'go' : 'ask');
 
 const Marked = ({ segments }: { segments: Segment[] }) => segments.map((s, i) =>
   s.op === 'keep' ? s.text : s.op === 'del' ? <del key={i}>{s.text}</del> : <ins key={i}>{s.text}</ins>);
@@ -107,7 +107,7 @@ export function Desk({ items, selected, review, problem, status, onPick, onOpen,
               <p className="call">{review.verdict}</p>
               <p>{review.billed !== undefined && review.payable !== undefined && review.billed !== review.payable
                 ? `Billed ${money(review.billed)}. You owe ${money(review.payable)}.`
-                : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : 'No clause here breaks your playbook.'}</p>
+                : review.findings.length ? `Risk ${review.score} of 100, ${review.findings.length} ${review.findings.length === 1 ? 'point' : 'points'} to settle.` : 'None of the rules matched. Read it before you sign.'}</p>
               <button type="button" className="primary" onClick={() => save(review, name)}>Download Word redline</button>
             </div>
             <ol>

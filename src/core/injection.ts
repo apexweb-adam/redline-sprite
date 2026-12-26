@@ -19,14 +19,20 @@ const SIGNALS: [string, RegExp][] = [
 /** One of these alone is enough. The rest need company, because contracts mention APIs and assistants too. */
 const STRONG = new Set(['override', 'secrets', 'hidden']);
 
+/** The first HTML comment. A regular expression here takes minutes on a file full of openings. */
+function firstComment(text: string): string | null {
+  const start = text.indexOf('<!--');
+  const end = start < 0 ? -1 : text.indexOf('-->', start + 4);
+  return end < 0 ? null : text.slice(start, end + 3);
+}
+
 export function findInjection(text: string): InjectionHit | null {
   const hidden = (text.match(HIDDEN)?.length ?? 0) > 0;
   const plain = text.normalize('NFKC').replace(HIDDEN, '');
   const signals = SIGNALS.filter(([, pattern]) => pattern.test(plain)).map(([name]) => name);
   // A single stray zero-width character is common in exported documents. A run of them is not.
   if (hidden && (text.match(HIDDEN)!.length >= 4)) signals.push('hidden');
-  const comment = /<!--([\s\S]*?)-->/.exec(plain);
-  if (comment && comment[1]!.trim().length > 20) signals.push('comment');
+  if ((firstComment(plain)?.slice(4, -3).trim().length ?? 0) > 20) signals.push('comment');
   if (!signals.some((s) => STRONG.has(s)) && signals.length < 2) return null;
-  return { quote: /<!--[\s\S]*?-->/.exec(text)?.[0] ?? text, signals };
+  return { quote: firstComment(text) ?? text, signals };
 }
