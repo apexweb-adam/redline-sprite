@@ -9,7 +9,8 @@ git fetch -q origin
 source=$(git rev-parse HEAD)
 [[ "$source" = "$(git rev-parse origin/main)" ]] || { echo "Push main first." >&2; exit 1; }
 gitleaks dir . --no-banner --redact
-gitleaks git . --no-banner --redact
+# Only the history that is public. Local tools keep refs of their own that are never pushed.
+gitleaks git . --no-banner --redact --log-opts=origin/main
 npm run verify
 
 touch dist/.nojekyll
