@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-/** Where a Box credential could sit. Reports names and places, never values. */
+/** Where a Box or GitHub credential could sit. Reports names and places, never values. */
 export interface Surface {
   bytes: number;
   found: { place: string; name: string; bytes: number }[];
@@ -10,8 +10,8 @@ export interface Surface {
   complete: boolean;
 }
 
-const VARIABLE = /^BOX_\w*(?:TOKEN|SECRET|KEY|PASSWORD|PASSPHRASE|JWT)\w*$/i;
-const IN_FILE = /(?:BOX_\w*(?:TOKEN|SECRET|KEY)\w*\s*[=:]\s*["']?|"(?:access_token|refresh_token|client_?secret|passphrase)"\s*:\s*"|\bBearer\s+)([A-Za-z0-9._~+/-]{16,})/gi;
+const VARIABLE = /^(?:BOX|GITHUB|GH)_\w*(?:TOKEN|SECRET|KEY|PASSWORD|PASSPHRASE|JWT)\w*$/i;
+const IN_FILE = /(?:(?:BOX|GITHUB|GH)_\w*(?:TOKEN|SECRET|KEY)\w*\s*[=:]\s*["']?|"(?:access_token|refresh_token|client_?secret|passphrase)"\s*:\s*"|\bBearer\s+|\bgh[pousr]_)([A-Za-z0-9._~+/-]{16,})/gi;
 const SKIP = new Set(['node_modules', '.git', 'proc', 'sys', 'dev']);
 const MAX_FILES = 100_000;
 

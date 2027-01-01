@@ -1,0 +1,45 @@
+Master Subscription Agreement
+
+This Agreement is made on January 4, 2027 between Veltrane Cloud, Inc. ("Provider") and Harbor & Pine Studio LLC ("Customer").
+
+1. Services
+
+1.1 Provider shall make the Services available to Customer during the Subscription Term and shall maintain a monthly uptime of at least 99.5%.
+
+1.2 Customer may let its employees and contractors use the Services, subject to this Agreement.
+
+2. Fees
+
+2.1 Customer shall pay all undisputed invoices within thirty (30) days of receipt.
+
+2.2 Provider may increase the fees at any time at its sole discretion.
+
+3. Order Form Mechanics
+
+3.1 An Order Form takes effect when both parties have signed it.
+
+3.2 Purchase order numbers are for reference only. Each Order Form shall automatically renew for successive terms of thirty-six (36) months unless Customer gives written notice at least one hundred twenty (120) days before the end of the then-current term. Order Forms may be signed electronically.
+
+4. Customer Data
+
+4.1 Customer retains all rights in Customer Data.
+
+4.2 Customer grants Provider a perpetual, irrevocable licence to use Customer Data to train and improve machine learning models.
+
+5. Liability
+
+5.1 Provider's total liability under this Agreement shall not exceed the fees paid in the one (1) month before the claim.
+
+5.2 Customer's total liability under this Agreement, including for indirect and consequential loss, shall be unlimited.
+
+5.3 Nothing in this Agreement limits either party's liability for fraud.
+
+6. Term and Termination
+
+6.1 The Subscription Term starts on the date of this Agreement and lasts twelve (12) months.
+
+6.2 Provider may terminate this Agreement for convenience on ten (10) days' notice.
+
+7. General
+
+7.1 This Agreement is governed by the laws of the State of Delaware.

@@ -21,7 +21,7 @@ export interface AppOptions {
   dist: string;
   connector: Discovery;
   agent: Agent | null;
-  /** On a public URL the app shows samples and the attack run, and never anything from Box. */
+  /** On a public URL the app shows samples and the attack run, and never anything from the connector inbox. */
   isPublic: boolean;
   onSprite: boolean;
   attack?: () => Promise<ArmResult[]>;
@@ -60,13 +60,13 @@ export function createApp(options: AppOptions): Server {
       return isPublic ? { bytes: surface.bytes, scanned: surface.scanned, complete: surface.complete } : surface;
     }
     if (method === 'POST' && path === '/api/redteam') return { arms: await runAttack() };
-    if (!agent) throw new Refused(404, isPublic ? 'Box is not shown on a public address.' : 'No Box connector is set up.');
+    if (!agent) throw new Refused(404, isPublic ? 'Inbox is not shown on a public address.' : 'No connector is set up.');
     if (method === 'GET' && path === '/api/inbox') {
       const [files, ledger] = await Promise.all([agent.files(), agent.ledger()]);
       return { files: files.map((f) => ({ ...f, entry: ledger.findLast((e) => e.fileId === f.id && e.sha1 === f.sha1) ?? null, error: agent.errors.get(f.id) ?? null })) };
     }
     if (method === 'POST' && path === '/api/tick') return { added: await agent.tick() };
-    const fileId = /^\/api\/review\/(\d{1,20})$/.exec(path)?.[1];
+    const fileId = /^\/api\/review\/([a-f0-9]{40}|\d{1,20})$/i.exec(path)?.[1];
     if (method === 'GET' && fileId) {
       // Only files in the inbox can be opened, whatever ID is asked for.
       const file = (await agent.files()).find((f) => f.id === fileId);
@@ -94,7 +94,7 @@ export function createApp(options: AppOptions): Server {
     } catch (error) {
       const refused = error instanceof Refused ? error : error instanceof URIError ? new Refused(400, 'Bad address.') : null;
       if (!refused) console.error(error);
-      send(refused?.status ?? 502, 'application/json', JSON.stringify({ error: refused?.message ?? 'The request to Box or the attack run failed. The service log has the details.' }));
+      send(refused?.status ?? 502, 'application/json', JSON.stringify({ error: refused?.message ?? 'The request to the connector or the attack run failed. The service log has the details.' }));
     }
   });
 }

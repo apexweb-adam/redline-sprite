@@ -1,6 +1,7 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Box, BoxFile } from '../src/connector/box.ts';
+import type { BoxFile } from '../src/connector/box.ts';
+import type { DocumentStore } from '../src/connector/github.ts';
 import { readDocument, writeRedlineDocx } from '../src/core/docx.ts';
 import { reviewDocument } from '../src/core/review.ts';
 import type { Review, Vendor } from '../src/core/types.ts';
@@ -13,17 +14,17 @@ export type LedgerEntry = { at: string; fileId: string; sha1: string; name: stri
 /** Keeps .txt and .md in the name, so "Lease.md" and "Lease.docx" never overwrite each other. */
 const redlineName = (name: string) => `${name.replace(/\.docx$/i, '')} redline.docx`;
 
-/** Watches one Box folder, reviews each new file once and saves the redline to another folder. */
+/** Watches one folder via a Sprites connector (Box or GitHub), reviews each new file once and saves the redline. */
 export class Agent {
   readonly errors = new Map<string, string>();
-  private readonly box: Box;
+  private readonly box: DocumentStore;
   private readonly inbox: string;
   private readonly reviewed: string;
   private readonly dataDir: string;
   private entries: LedgerEntry[] | null = null;
   private running: Promise<LedgerEntry[]> | null = null;
 
-  constructor(options: { box: Box; inbox: string; reviewed: string; dataDir: string }) {
+  constructor(options: { box: DocumentStore; inbox: string; reviewed: string; dataDir: string }) {
     if (options.inbox === options.reviewed) throw new Error('The inbox and the reviewed folder must differ, or the agent would review its own redlines.');
     this.box = options.box;
     this.inbox = options.inbox;

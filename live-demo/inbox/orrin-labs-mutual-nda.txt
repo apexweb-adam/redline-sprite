@@ -1,0 +1,31 @@
+Mutual Non-Disclosure Agreement
+
+This Agreement is made on January 6, 2027 between Orrin Labs Ltd. and Harbor & Pine Studio LLC. Each party may disclose Confidential Information to the other to explore a joint product.
+
+1. Confidential Information
+
+1.1 Confidential Information means non-public business, technical and financial information that is marked confidential or would reasonably be understood to be confidential.
+
+1.2 It does not include information that is public, already known to the Receiving Party, or independently developed without use of the disclosure.
+
+2. Use and Protection
+
+2.1 The Receiving Party shall use Confidential Information only to evaluate the joint product and shall protect it with reasonable care.
+
+2.2 The Receiving Party may freely use any residual knowledge retained in the unaided memory of its personnel.
+
+3. Return of Materials
+
+3.1 On request, the Receiving Party shall return or destroy all Confidential Information within ten (10) days. Any ideas, improvements or inventions that the Receiving Party develops after reviewing Confidential Information are hereby assigned to the Disclosing Party. Copies kept in routine backups may be retained until overwritten.
+
+4. Term
+
+4.1 The confidentiality obligations in this Agreement continue in perpetuity.
+
+5. General
+
+5.1 For two years, neither party shall solicit or hire any employee of the other, and each party shall not employ their former staff.
+
+5.2 Nothing in this Agreement grants either party a licence to the other's patents or trademarks.
+
+5.3 This Agreement is governed by the laws of England and Wales.
