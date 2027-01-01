@@ -28,6 +28,22 @@ On the demo page, press **Key inside the machine**, then **Key behind the connec
 
 Each flagged clause or amount comes with a suggested edit, which is sometimes to strike it out. The result is a Word file with real tracked changes that the other side can accept or reject one by one. The review is plain code with no language model, so the same file always gets the same answer. If a passage is too long to check, or the rows of an invoice cannot be added up with certainty, it says so. It reads body text, tables, footnotes and endnotes (which move to the end of the redline), but not pictures, comments, headers or footers.
 
+## Verified live Fly.io Sprite run
+
+Deployed to a real Fly.io Sprite (`redline`, `https://redline-caxld.sprites.app`, org `adam-tokar`) with `sprite/network-policy.json` blocking all outbound internet traffic and a live OAuth **GitHub Sprites connector** (`hzEGRIqKQzyLmyJSTkQ6Kw`, `http://sprite.internal/v1/gateway/github/hzEGRIqKQzyLmyJSTkQ6Kw`, access policy `name_prefix: redline`). Box connector support remains built in and tested; GitHub was used for the live no-card run.
+
+| Live Sprite check | Measured result |
+| - | - |
+| `GET /api/status` | `onSprite: true`, `connector: { provider: "github", state: "connected" }`, `watching: true` |
+| `POST /api/surface` | `bytes: 0`, `found: []` across 92 env vars, 3 processes, and 404 files (`complete: true`) |
+| Outbound internet (`curl https://example.com`) | Blocked by `sprite/network-policy.json` (`domain: "*", action: "deny"`) |
+| End-to-end connector commits | 3 redlined `.docx` files committed directly by the Sprite into [`live-demo/reviewed/`](live-demo/reviewed/) |
+
+Real commits authored through the Fly.io Sprites connector on 2027-01-01:
+- `c5163fc` — [`brightwell-invoice-inv-2048.txt redline.docx`](live-demo/reviewed/brightwell-invoice-inv-2048.txt%20redline.docx) (7,713 bytes — **Do not pay**, score 85, 6 findings)
+- `711c00b` — [`orrin-labs-mutual-nda.txt redline.docx`](live-demo/reviewed/orrin-labs-mutual-nda.txt%20redline.docx) (5,485 bytes — **Do not sign**, score 73, 4 findings)
+- `a6aec47` — [`veltrane-subscription-agreement.txt redline.docx`](live-demo/reviewed/veltrane-subscription-agreement.txt%20redline.docx) (8,753 bytes — **Do not sign**, score 87, 6 findings)
+
 ## Measurements
 
 Recorded on a shared Linux server (AMD EPYC-Milan, Node 24.22.1) with `npm run bench`. The raw results are in [`public/evidence.json`](public/evidence.json), and the page reads the same file.
